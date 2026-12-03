@@ -1,0 +1,68 @@
+<section class="dashboard-section analytics-section" aria-labelledby="inventory-title">
+  <div class="section-heading"><div><p class="eyebrow">EXISTENCIAS Y MOVIMIENTOS</p><h2 id="inventory-title">Inventario logístico</h2></div></div>
+  <div class="inventory-grid">
+    <article class="panel analytics-card inventory-panel" aria-labelledby="collection-title">
+      <h3 id="collection-title">Centros de acopio</h3>
+      @if (dashboard().inventory.collection.length > 0) {
+        <div class="inventory-list">
+          @for (stock of dashboard().inventory.collection; track stock.centerId + '|' + stock.resource + '|' + stock.unit) {
+            <section class="inventory-record"><h4>{{ stock.resource }} <span>({{ stock.unit }})</span></h4><p class="inventory-center">{{ stock.center }}</p>
+              <dl><div><dt>Recepción bruta</dt><dd>{{ stock.grossReceived | number }} {{ stock.unit }}</dd></div><div><dt>Salidas</dt><dd>{{ stock.movedOut | number }} {{ stock.unit }}</dd></div><div><dt>Reservas históricas</dt><dd>{{ stock.historicalReserved | number }} {{ stock.unit }}</dd></div><div><dt>Disponible</dt><dd>{{ stock.available | number }} {{ stock.unit }}</dd></div></dl>
+            </section>
+          }
+        </div>
+      } @else { <p class="analytics-empty">No hay movimientos de inventario en centros de acopio.</p> }
+    </article>
+
+    <article class="panel analytics-card inventory-panel" aria-labelledby="distribution-title">
+      <h3 id="distribution-title">Centros de distribución</h3>
+      @if (dashboard().inventory.distribution.length > 0) {
+        <div class="inventory-list">
+          @for (stock of dashboard().inventory.distribution; track stock.centerId + '|' + stock.resource + '|' + stock.unit) {
+            <section class="inventory-record"><h4>{{ stock.resource }} <span>({{ stock.unit }})</span></h4><p class="inventory-center">{{ stock.center }}</p>
+              <dl><div><dt>Recepción confirmada</dt><dd>{{ stock.grossReceived | number }} {{ stock.unit }}</dd></div><div><dt>Cantidad en tránsito</dt><dd>{{ stock.inTransit | number }} {{ stock.unit }}</dd></div></dl>
+            </section>
+          }
+        </div>
+      } @else { <p class="analytics-empty">No hay recepciones ni traslados en centros de distribución.</p> }
+    </article>
+
+    <article class="panel analytics-card inventory-panel allocation-panel" aria-labelledby="allocations-title">
+      <h3 id="allocations-title">Asignaciones por origen</h3>
+      @if (dashboard().inventory.allocations.length > 0) {
+        <div class="inventory-list">
+          @for (allocation of dashboard().inventory.allocations; track allocation.resource + '|' + allocation.unit + '|' + allocation.historical) {
+            <section class="inventory-record"><h4>{{ allocation.resource }} <span>({{ allocation.unit }})</span></h4><p class="inventory-center">Origen {{ allocation.historical ? 'histórico' : 'nuevo' }}</p>
+              <dl><div><dt>Asignado</dt><dd>{{ allocation.assigned | number }} {{ allocation.unit }}</dd></div><div><dt>Entregado</dt><dd>{{ allocation.delivered | number }} {{ allocation.unit }}</dd></div><div><dt>Reservado</dt><dd>{{ allocation.reserved | number }} {{ allocation.unit }}</dd></div></dl>
+            </section>
+          }
+        </div>
+        <p class="panel-footnote">Las asignaciones se presentan por recurso y origen; el sistema no las vincula a un centro de distribución.</p>
+      } @else { <p class="analytics-empty">No hay asignaciones registradas.</p> }
+    </article>
+  </div>
+</section>
+
+<section class="dashboard-section analytics-section" aria-labelledby="movement-title">
+  <div class="section-heading"><div><p class="eyebrow">SEGUIMIENTO OPERATIVO</p><h2 id="movement-title">Traslados y entregas</h2></div></div>
+  <div class="movement-grid">
+    <article class="panel analytics-card movement-panel" aria-labelledby="transfers-title">
+      <h3 id="transfers-title">Traslados</h3>
+      <dl class="summary-metrics"><div><dt>Total de operaciones</dt><dd>{{ dashboard().transfers.total | number }}</dd></div><div><dt>En tránsito</dt><dd>{{ dashboard().transfers.inTransit | number }}</dd></div><div><dt>Recibidos en destino</dt><dd>{{ dashboard().transfers.received | number }}</dd></div></dl>
+      <h4 class="sublist-title">Cantidades trasladadas por recurso y unidad</h4>
+      @if (dashboard().transfers.quantities.length > 0) {
+        <ul class="quantity-list">@for (item of dashboard().transfers.quantities; track item.resource + '|' + item.unit) { <li><span>{{ item.resource }}</span><strong>{{ item.quantity | number }} {{ item.unit }}</strong></li> }</ul>
+      } @else { <p class="analytics-empty">No hay cantidades trasladadas.</p> }
+    </article>
+
+    <article class="panel analytics-card movement-panel" aria-labelledby="deliveries-title">
+      <h3 id="deliveries-title">Entregas</h3>
+      <dl class="summary-metrics"><div><dt>Operaciones</dt><dd>{{ dashboard().deliveries.operations | number }}</dd></div><div><dt>Operaciones con asignación</dt><dd>{{ dashboard().deliveries.operationsWithAssignment | number }}</dd></div><div><dt>Operaciones con entrega confirmada</dt><dd>{{ dashboard().deliveries.operationsWithDelivery | number }}</dd></div><div><dt>Donaciones con evento de entrega a población</dt><dd>{{ dashboard().deliveries.donationsWithPopulationEvent | number }}</dd></div></dl>
+      <p class="panel-footnote">El evento de entrega a población es un registro de trazabilidad y se informa aparte de las operaciones con cantidades entregadas.</p>
+      <h4 class="sublist-title">Cantidades entregadas por recurso y unidad</h4>
+      @if (dashboard().deliveries.quantities.length > 0) {
+        <ul class="quantity-list">@for (item of dashboard().deliveries.quantities; track item.resource + '|' + item.unit) { <li><span>{{ item.resource }}</span><strong>{{ item.quantity | number }} {{ item.unit }}</strong></li> }</ul>
+      } @else { <p class="analytics-empty">No hay cantidades entregadas registradas.</p> }
+    </article>
+  </div>
+</section>

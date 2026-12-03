@@ -5,11 +5,38 @@
       <p class="intro-copy">Accede a las herramientas disponibles para administrar Red Solidaria.</p>
     </section>
 
-    @if (loading) {
-      <section class="panel admin-load" role="status"><span class="spinner" aria-hidden="true"></span>Verificando permisos administrativos…</section>
-    } @else if (error) {
-      <div class="alert" role="alert">{{ error }}</div>
+    @if (loading()) {
+      <section class="panel admin-load" role="status"><span class="spinner" aria-hidden="true"></span>Cargando el dashboard administrativo…</section>
+    } @else if (error(); as message) {
+      <div class="alert dashboard-error" role="alert"><span>{{ message }}</span><button class="secondary-button" type="button" (click)="loadDashboard()">Reintentar</button></div>
     } @else {
+      @if (dashboard(); as data) {
+        @if (data.general.emergencies + data.general.needs + data.general.donations + data.general.transfers + data.general.deliveries === 0) {
+          <section class="panel empty-dashboard" aria-live="polite"><h2>Sin actividad registrada</h2><p>Cuando se registren operaciones, sus indicadores aparecerán aquí.</p></section>
+        } @else {
+          <section class="dashboard-section" aria-labelledby="kpi-title">
+            <div class="section-heading"><div><p class="eyebrow">RESUMEN OPERATIVO</p><h2 id="kpi-title">Indicadores principales</h2></div></div>
+            <div class="kpi-grid">
+              <article class="panel kpi-card kpi-blue"><span class="kpi-icon" aria-hidden="true">E</span><span class="kpi-label">Emergencias</span><strong>{{ data.general.emergencies | number }}</strong><span class="kpi-note">Registradas en el sistema</span></article>
+              <article class="panel kpi-card kpi-purple"><span class="kpi-icon" aria-hidden="true">N</span><span class="kpi-label">Necesidades</span><strong>{{ data.general.needs | number }}</strong><span class="kpi-note">Solicitudes registradas</span></article>
+              <article class="panel kpi-card kpi-green"><span class="kpi-icon" aria-hidden="true">D</span><span class="kpi-label">Donaciones</span><strong>{{ data.general.donations | number }}</strong><span class="kpi-note">Donaciones registradas</span></article>
+              <article class="panel kpi-card kpi-amber"><span class="kpi-icon" aria-hidden="true">T</span><span class="kpi-label">Traslados</span><strong>{{ data.general.transfers | number }}</strong><span class="kpi-note">Operaciones de traslado</span></article>
+              <article class="panel kpi-card kpi-red"><span class="kpi-icon" aria-hidden="true">↗</span><span class="kpi-label">Entregas</span><strong>{{ data.general.deliveries | number }}</strong><span class="kpi-note">Con entrega confirmada</span></article>
+            </div>
+          </section>
+          <section class="dashboard-section" aria-labelledby="detail-title">
+            <div class="section-heading"><div><p class="eyebrow">DETALLE DE GESTIÓN</p><h2 id="detail-title">Necesidades y donaciones</h2></div></div>
+            <div class="detail-grid">
+              <article class="panel detail-card"><h3>Necesidades</h3><dl><div><dt>Pendientes</dt><dd>{{ data.needs.pending | number }}</dd></div><div><dt>Completadas</dt><dd>{{ data.needs.completed | number }}</dd></div><div><dt>Canceladas</dt><dd>{{ data.needs.cancelled | number }}</dd></div></dl></article>
+              <article class="panel detail-card"><h3>Donaciones</h3><dl><div><dt>Registradas</dt><dd>{{ data.donations.registered | number }}</dd></div><div><dt>Recepción confirmada en acopio</dt><dd>{{ data.donations.collectionReceived | number }}</dd></div><div><dt>Con traslado en curso</dt><dd>{{ data.donations.inTransit | number }}</dd></div><div><dt>Con evento de entrega a población</dt><dd>{{ data.donations.populationDelivered | number }}</dd></div></dl></article>
+            </div>
+          </section>
+        }
+      }
+      @if (dashboard(); as data) {
+        <app-admin-dashboard-analytics [dashboard]="data" />
+        <app-admin-dashboard-operations [dashboard]="data" />
+      }
       <section class="admin-grid" aria-label="Módulos disponibles">
         <a class="panel admin-card" routerLink="/admin/reportes"><span class="admin-card-icon" aria-hidden="true">R</span><span class="eyebrow">CONSULTAS</span><h2>Reportes</h2><p>Consulta donaciones, inventario, entregas y emergencias.</p><span class="admin-card-link">Abrir reportes →</span></a>
         <a class="panel admin-card" routerLink="/admin/usuarios">

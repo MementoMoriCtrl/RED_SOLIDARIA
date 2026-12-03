@@ -1,0 +1,30 @@
+.analytics-section { min-width: 0; margin: 1.75rem 0 2rem; }
+.section-heading { display: flex; align-items: end; justify-content: space-between; margin-bottom: 1rem; }
+.section-heading h2 { margin: 0; color: var(--navy); font-size: 1.2rem; }
+.section-heading .eyebrow { margin: 0 0 .35rem; }
+.inventory-grid, .movement-grid { display: grid; min-width: 0; gap: 1rem; }
+.inventory-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.movement-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.analytics-card { min-width: 0; }
+.analytics-card h3 { margin: 0 0 1rem; color: var(--navy); font-size: 1rem; line-height: 1.4; overflow-wrap: anywhere; }
+.inventory-list { display: grid; gap: .7rem; min-width: 0; }
+.inventory-record { min-width: 0; padding: .8rem; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+.inventory-record h4 { margin: 0; color: var(--navy); font-size: .9rem; overflow-wrap: anywhere; }
+.inventory-record h4 span { color: var(--muted); font-weight: 600; }
+.inventory-center { margin: .3rem 0 .65rem; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+.inventory-record dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin: 0; }
+.inventory-record dl > div { min-width: 0; }
+.inventory-record dt, .summary-metrics dt { color: var(--muted); font-size: .72rem; line-height: 1.4; overflow-wrap: anywhere; }
+.inventory-record dd, .summary-metrics dd { margin: .15rem 0 0; color: var(--navy); font-size: .84rem; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.panel-footnote { margin: .8rem 0 0; padding: .65rem .75rem; border-left: 3px solid var(--blue); background: var(--color-info-bg); color: var(--muted); font-size: .76rem; line-height: 1.5; overflow-wrap: anywhere; }
+.summary-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin: 0 0 1rem; }
+.summary-metrics > div { min-width: 0; padding: .7rem; border-radius: 10px; background: var(--color-neutral-bg); }
+.sublist-title { margin: 1.1rem 0 .55rem; color: var(--navy); font-size: .83rem; line-height: 1.4; overflow-wrap: anywhere; }
+.quantity-list { display: grid; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+.quantity-list li { display: flex; justify-content: space-between; gap: .75rem; padding: .55rem 0; border-top: 1px solid var(--border); font-size: .8rem; }
+.quantity-list li span { min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
+.quantity-list li strong { color: var(--navy); text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.analytics-empty { margin: 0; padding: .75rem 0; color: var(--muted); font-size: .84rem; line-height: 1.5; }
+@media (max-width: 1000px) { .inventory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .allocation-panel { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .inventory-grid, .movement-grid { grid-template-columns: minmax(0, 1fr); } .allocation-panel { grid-column: auto; } }
+@media (max-width: 480px) { .summary-metrics, .inventory-record dl { grid-template-columns: minmax(0, 1fr); } }

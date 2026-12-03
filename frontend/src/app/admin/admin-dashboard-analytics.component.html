@@ -1,0 +1,59 @@
+<section class="dashboard-section analytics-section" aria-labelledby="analytics-title">
+  <div class="section-heading"><div><p class="eyebrow">ANÁLISIS VISUAL</p><h2 id="analytics-title">Emergencias y necesidades</h2></div></div>
+  <div class="analytics-grid">
+    <article class="panel analytics-card emergency-chart-card" aria-labelledby="emergency-chart-title">
+      <h3 id="emergency-chart-title">Emergencias por estado</h3>
+      <div class="donut-layout">
+        <div class="donut-wrap">
+          <svg class="donut-chart" viewBox="0 0 120 120" role="img"
+            [attr.aria-label]="'Distribución de ' + dashboard().emergencies.total + ' emergencias por estado'">
+            <circle class="donut-track" cx="60" cy="60" r="48"></circle>
+            @for (segment of emergencySegments(); track $index) {
+              <circle class="donut-segment" cx="60" cy="60" r="48" [attr.stroke]="segment.color"
+                [attr.stroke-dasharray]="segment.dasharray" [attr.stroke-dashoffset]="segment.dashoffset"></circle>
+            }
+          </svg>
+          <div class="donut-total" aria-hidden="true"><strong>{{ emergencyTotal() | number }}</strong><span>Total</span></div>
+        </div>
+        @if (dashboard().emergencies.byState.length > 0) {
+          <ul class="donut-legend" aria-label="Estados y cantidades de emergencias">
+            @for (segment of emergencySegments(); track $index) {
+              <li><span class="legend-swatch" [style.background-color]="segment.color" aria-hidden="true"></span>
+                <span class="legend-state">{{ segment.state || 'Estado sin nombre' }}</span><strong>{{ segment.count | number }}</strong></li>
+            }
+          </ul>
+        } @else { <p class="analytics-empty">No hay desglose de emergencias por estado.</p> }
+      </div>
+    </article>
+
+    <article class="panel analytics-card needs-chart-card" aria-labelledby="needs-chart-title">
+      <h3 id="needs-chart-title">Necesidades: requerido y entregado</h3>
+      <div class="bar-legend" aria-label="Series del gráfico"><span><i class="bar-key required-key"></i>Cantidad requerida</span><span><i class="bar-key delivered-key"></i>Cantidad entregada</span></div>
+      @if (needChartGroups().length > 0) {
+        @for (group of needChartGroups(); track group.unit) {
+          <section class="unit-chart-group" [attr.aria-label]="'Cantidades en ' + group.unit">
+            <h4>Unidad: {{ group.unit }}</h4>
+            <div class="need-bars-list">
+              @for (row of group.rows; track row.resource + '|' + row.unit) {
+                <div class="need-bar-row">
+                  <div class="need-resource">{{ row.resource }}</div>
+                  <div class="need-series">
+                    <div class="bar-line"><span class="bar-caption">Requerido</span>
+                      @if (row.required !== null) { <span class="bar-track"><span class="bar-fill required-fill" [style.width.%]="row.requiredWidth"></span></span><strong>{{ row.required | number }} {{ row.unit }}</strong> }
+                      @else { <span class="no-match">Sin correspondencia en requerimientos</span> }
+                    </div>
+                    <div class="bar-line"><span class="bar-caption">Entregado</span>
+                      @if (row.delivered !== null) { <span class="bar-track"><span class="bar-fill delivered-fill" [style.width.%]="row.deliveredWidth"></span></span><strong>{{ row.delivered | number }} {{ row.unit }}</strong> }
+                      @else { <span class="no-match">Sin cantidad entregada registrada</span> }
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          </section>
+        }
+      } @else { <p class="analytics-empty">No hay cantidades de necesidades para comparar.</p> }
+    </article>
+  </div>
+</section>
+
