@@ -42,7 +42,7 @@
               </article></li>
               @for (movimiento of movementsFor(detalle.recursoNombre); track $index) {
                 <li class="timeline-entry"><span class="timeline-marker" aria-hidden="true"></span><article class="movement-card">
-                  <strong>{{ label(movimiento.estadoNuevo) }}</strong><p>{{ movimiento.descripcion }}</p>
+                  <strong>{{ movementTitle(movimiento) }}</strong><p>{{ movimiento.descripcion }}</p>
                   @if (movimiento.cantidadEnviada !== null || movimiento.cantidadRecibida !== null) {
                     <p>{{ movimiento.cantidadEnviada !== null ? 'Enviada: ' + (movimiento.cantidadEnviada | number:'1.0-3') : '' }}
                       @if (movimiento.cantidadEnviada !== null && movimiento.cantidadRecibida !== null) { · }
@@ -60,7 +60,7 @@
             <ol class="timeline">
               @for (movimiento of generalMovements; track $index) {
                 <li class="timeline-entry"><span class="timeline-marker" aria-hidden="true"></span><article class="movement-card">
-                  <strong>{{ label(movimiento.estadoNuevo) }}</strong><p>{{ movimiento.descripcion }}</p>
+                  <strong>{{ movementTitle(movimiento) }}</strong><p>{{ movimiento.descripcion }}</p>
                   @if (movimiento.fechaHora) { <time>{{ movimiento.fechaHora | date:'dd/MM/yyyy, HH:mm' }}</time> }
                 </article></li>
               }

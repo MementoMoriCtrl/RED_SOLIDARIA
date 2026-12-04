@@ -29,6 +29,18 @@ export class DonationTracePageComponent {
   movementsFor(resource: string): PublicDonationMovement[] {
     return this.resultado?.movimientos.filter(item => item.recurso === resource) ?? [];
   }
+  movementTitle(movement: PublicDonationMovement): string {
+    const resource = movement.recurso
+      ? this.resultado?.trazabilidad.recursos.find(item => item.recurso === movement.recurso)
+      : undefined;
+    const custodyEvent = resource?.movimientos.find(event => event.fechaHora === movement.fechaHora
+      && event.estado === movement.estadoNuevo
+      && event.cantidadEnviada === movement.cantidadEnviada
+      && event.cantidadRecibida === movement.cantidadRecibida);
+    if (custodyEvent?.evento === 'RECEPCION_DISTRIBUCION') return 'Recepción confirmada en distribución';
+    if (custodyEvent?.evento === 'ASIGNACION_RECURSOS') return 'Recursos asignados a una necesidad';
+    return this.label(movement.estadoNuevo);
+  }
   unitLabel(code: string, name: string, symbol: string | null): string { return symbol || code || name; }
   label(state: string | null): string {
     if (!state) return 'Confirmación registrada';

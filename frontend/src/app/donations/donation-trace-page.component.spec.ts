@@ -59,6 +59,45 @@ describe('DonationTracePageComponent', () => {
     expect(text).not.toContain('responsableNombre'); expect(text).not.toContain('direccionInstitucional');
   });
 
+  it('uses custody event codes for distribution receipt and resource assignment titles', () => {
+    fixture.componentInstance.codigo = 'RS-LOGISTICS'; fixture.componentInstance.consultar();
+    const receiptDate = '2026-04-02T12:10:00';
+    const assignmentDate = '2026-04-02T12:20:00';
+    const movements = [
+      { estadoAnterior:'EN_TRANSITO', estadoNuevo:'RECIBIDO', fechaHora:receiptDate, ubicacion:'Centro de distribución',
+        descripcion:'Recepción en distribución', recurso:'Arroz', unidad:'KG', cantidadEnviada:10, cantidadRecibida:10 },
+      { estadoAnterior:null, estadoNuevo:'ASIGNADA', fechaHora:assignmentDate, ubicacion:'Zona norte',
+        descripcion:'Asignación de recursos', recurso:'Arroz', unidad:'KG', cantidadEnviada:null, cantidadRecibida:6 },
+    ];
+    const response: DonationTrace = { ...emptyTrace(), codigoTrazabilidad:'RS-LOGISTICS',
+      detalles:[{ recursoNombre:'Arroz', cantidadDonada:10, cantidadRecibidaAcopio:10,
+        unidadCodigo:'KG', unidadNombre:'Kilogramo', unidadSimbolo:null }],
+      movimientos: movements,
+      trazabilidad:{ ...emptyTrace().trazabilidad, recursos:[{
+        recurso:'Arroz', unidad:'KG', estadoLogistico:'ASIGNADA', ultimaCustodiaConfirmada:null,
+        ultimaConfirmacion:assignmentDate, ultimaActualizacion:assignmentDate, posiciones:[], aclaracion:'',
+        movimientos:[
+          { evento:'RECEPCION_DISTRIBUCION', fechaHora:receiptDate, estado:'RECIBIDO', origen:null, destino:null,
+            zona:null, cantidadEnviada:10, cantidadRecibida:10 },
+          { evento:'ASIGNACION_RECURSOS', fechaHora:assignmentDate, estado:'ASIGNADA', origen:null, destino:null,
+            zona:'Zona norte', cantidadEnviada:null, cantidadRecibida:6 },
+        ],
+      }] },
+    };
+    http.expectOne('/api/donaciones/RS-LOGISTICS').flush(response); fixture.detectChanges();
+
+    const titles = [...fixture.nativeElement.querySelectorAll('.movement-card > strong') as NodeListOf<HTMLElement>]
+      .map(element => element.textContent?.trim());
+    const text = fixture.nativeElement.textContent as string;
+    expect(titles).toContain('Recepción confirmada en distribución');
+    expect(titles).toContain('Recursos asignados a una necesidad');
+    expect(titles.filter(title => title === 'Recepción confirmada en distribución' || title === 'Recursos asignados a una necesidad')).toHaveLength(2);
+    expect(text).toContain('Recepción en distribución'); expect(text).toContain('Asignación de recursos');
+    expect(text).toContain('02/04/2026, 12:10'); expect(text).toContain('02/04/2026, 12:20');
+    expect(text).toContain('Enviada: 10'); expect(text).toContain('Recibida: 10'); expect(text).toContain('Recibida: 6');
+    expect(fixture.componentInstance.resultado?.movimientos).toEqual(movements);
+  });
+
   it('shows only safe public fields and no private address or internal notes', () => {
     fixture.componentInstance.codigo = 'RS-PRIVATE'; fixture.componentInstance.consultar();
     const response = { ...emptyTrace(), centroAcopio:{ nombre:'Centro de Acopio', ubicacion:'Dirección institucional' },
