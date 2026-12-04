@@ -50,7 +50,7 @@
   display: flex;
   min-height: 45px;
   align-items: center;
-  gap: .75rem;
+  gap: .65rem;
   padding: .6rem .7rem;
   border-radius: 9px;
   color: #e0e9f6;
@@ -60,8 +60,21 @@
   transition: background-color .16s ease, color .16s ease;
 }
 .nav-item:hover { background: rgb(255 255 255 / 9%); }
+.nav-item:focus-visible { outline: 2px solid #bfdbfe; outline-offset: 2px; }
 .nav-item.active { background: var(--blue); color: #fff; box-shadow: 0 5px 14px rgb(0 0 0 / 13%); }
-.nav-icon { display: grid; width: 25px; height: 25px; place-items: center; border: 1px solid rgb(255 255 255 / 24%); border-radius: 7px; font-size: .7rem; font-weight: 800; }
+.nav-icon { display: grid; width: 32px; height: 32px; flex: 0 0 32px; place-items: center; border-radius: 8px; }
+.nav-icon svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nav-icon-dashboard { color: #60A5FA; background: #244D76; }
+.nav-icon-emergency { color: #F59E0B; background: #604A2B; }
+.nav-icon-resources { color: #34D399; background: #225B51; }
+.nav-icon-catalog { color: #C4A1FF; background: #493A70; }
+.nav-icon-registration { color: #F9A8D4; background: #70435D; }
+.nav-icon-donations { color: #38BDF8; background: #245574; }
+.nav-icon-logistics { color: #FBBF24; background: #66512B; }
+.nav-icon-trace { color: #2DD4BF; background: #245B5A; }
+.nav-icon-reports, .nav-icon-users { color: #A5B4FC; background: #414C79; }
+.nav-icon-roles { color: #C4A1FF; background: #493A70; }
+.nav-icon-audit { color: #34D399; background: #225B51; }
 .sidebar-footer { margin-top: auto; padding: 1rem .45rem .25rem; border-top: 1px solid rgb(255 255 255 / 15%); color: #9db3d3; font-size: .69rem; line-height: 1.55; }
 .page-shell { width: min(100% - 3.5rem, 1160px); min-width: 0; margin: 0 auto; padding-bottom: 2.25rem; }
 .page-header { flex-wrap: wrap; padding-block: .75rem; }
@@ -85,8 +98,9 @@
   .sidebar-label, .sidebar-footer { display: none; }
   .side-nav { grid-column: 1 / -1; grid-row: 2; width: 100%; max-height: min(55vh, 420px); overflow-y: auto; }
   .nav-group-title { font-size: .58rem; }
-  .nav-item { min-height: 40px; padding: .45rem .6rem; font-size: .78rem; }
-  .nav-icon { display: none; }
+  .nav-item { min-height: 40px; padding: .45rem .6rem; gap: .65rem; font-size: .78rem; }
+  .nav-item > span:last-child { min-width: 0; }
+  .nav-icon { width: 32px; height: 32px; flex-basis: 32px; }
   .page-shell { width: min(100% - 1.5rem, 1160px); }
   .page-header { min-height: 54px; }
   .sidebar-footer { display: block; grid-column: 1 / -1; grid-row: 3; margin-top: .5rem; }
