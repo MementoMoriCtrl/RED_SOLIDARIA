@@ -112,18 +112,25 @@ public class DonationQueryService {
     }
 
     @Transactional(readOnly = true)
-    public PublicDonationSummary findPublicByTrackingCode(String trackingCode) {
+    public PublicDonationTraceResponse findPublicByTrackingCode(String trackingCode) {
         String normalizedCode = trackingCode == null ? "" : trackingCode.trim();
         Donation donation = donations.findByCodigoTrazabilidad(normalizedCode)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Donación no encontrada"));
 
-        List<String> resources = donation.getDetalles().stream().map(line -> line.getRecurso().getNombre()).distinct().toList();
         var recordedHistory = movements.findAllByDonacion_IdOrderByFechaHoraAscIdAsc(donation.getId());
-        var milestones = publicMilestones(donation, recordedHistory);
-        String state = publicState(donation.getEstado(), recordedHistory);
-        String emergency = donation.getEmergencia() == null ? null : donation.getEmergencia().getNombre();
-        return new PublicDonationSummary(donation.getCodigoTrazabilidad(), donation.getFechaRegistro(), emergency,
-                resources, state, publicStateExplanation(state), milestones);
+        var publicCustody = custody.read(donation, recordedHistory).situacion();
+        var details = donation.getDetalles().stream().map(line -> {
+            var resource = line.getRecurso();
+            var unit = resource.getUnidadMedida();
+            return new PublicDonationDetailSummary(resource.getNombre(), line.getCantidadDonada(),
+                    line.getCantidadRecibidaAcopio(), unit.getCodigo(), unit.getNombre(), unit.getSimbolo());
+        }).toList();
+        var center = donation.getCentroAcopio() == null ? null
+                : new PublicCollectionCenterSummary(donation.getCentroAcopio().getNombre(),
+                        donation.getCentroAcopio().getUbicacion());
+        return new PublicDonationTraceResponse(donation.getCodigoTrazabilidad(), donation.getFechaRegistro(),
+                donation.getFechaIngreso(), publicState(donation.getEstado(), recordedHistory), center, details,
+                publicHistory(recordedHistory, publicCustody), publicCustody);
     }
 
     private static List<PublicTraceMilestone> publicMilestones(Donation donation, List<DonationMovement> movements) {

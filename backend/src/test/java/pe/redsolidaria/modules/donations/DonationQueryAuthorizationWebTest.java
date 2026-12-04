@@ -26,8 +26,10 @@ import org.springframework.web.server.ResponseStatusException;
 import pe.redsolidaria.config.SecurityConfiguration;
 import pe.redsolidaria.modules.access.persistence.UserRepository;
 import pe.redsolidaria.modules.donations.api.DonationQueryController;
-import pe.redsolidaria.modules.donations.api.dto.DonationDtos.PublicDonationSummary;
-import pe.redsolidaria.modules.donations.api.dto.DonationDtos.PublicTraceMilestone;
+import pe.redsolidaria.modules.donations.api.dto.DonationDtos.PublicDonationTraceResponse;
+import pe.redsolidaria.modules.donations.api.dto.DonationDtos.PublicDonationDetailSummary;
+import pe.redsolidaria.modules.donations.api.dto.DonationDtos.PublicCollectionCenterSummary;
+import pe.redsolidaria.modules.donations.api.dto.CustodyDtos.PublicCustody;
 import pe.redsolidaria.modules.donations.application.DonationQueryService;
 
 @WebMvcTest(DonationQueryController.class)
@@ -44,13 +46,12 @@ class DonationQueryAuthorizationWebTest {
         mvc.perform(get("/api/donaciones/RS-TRACE-1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.codigoTrazabilidad").value("RS-TRACE-1"))
-                .andExpect(jsonPath("$.estadoActual").value("REGISTRADA"))
+                .andExpect(jsonPath("$.estado").value("REGISTRADA"))
                 .andExpect(jsonPath("$.id").doesNotExist())
-                .andExpect(jsonPath("$.recursos[0]").value("Agua"))
-                .andExpect(jsonPath("$.hitos[0].estado").value("REGISTRADA"))
-                .andExpect(jsonPath("$.centroAcopio").doesNotExist())
-                .andExpect(jsonPath("$.detalles").doesNotExist())
-                .andExpect(jsonPath("$.movimientos").doesNotExist())
+                .andExpect(jsonPath("$.detalles[0].recursoNombre").value("Agua"))
+                .andExpect(jsonPath("$.detalles[0].cantidadDonada").value(10))
+                .andExpect(jsonPath("$.movimientos").isArray())
+                .andExpect(jsonPath("$.trazabilidad.recursos").isArray())
                 .andExpect(jsonPath("$.donante").doesNotExist())
                 .andExpect(jsonPath("$.emergenciaNombre").doesNotExist())
                 .andExpect(jsonPath("$.observaciones").doesNotExist())
@@ -87,10 +88,14 @@ class DonationQueryAuthorizationWebTest {
                 .andExpect(status().isNotFound());
     }
 
-    private static PublicDonationSummary response() {
+    private static PublicDonationTraceResponse response() {
         LocalDateTime now = LocalDateTime.parse("2026-04-02T10:00:00");
-        return new PublicDonationSummary("RS-TRACE-1", now, null, List.of("Agua"), "REGISTRADA",
-                "Donación registrada", List.of(new PublicTraceMilestone("REGISTRADA", "Donación registrada", now)));
+        return new PublicDonationTraceResponse("RS-TRACE-1", now, null, "REGISTRADA",
+                new PublicCollectionCenterSummary("Centro público", null),
+                List.of(new PublicDonationDetailSummary("Agua", java.math.BigDecimal.TEN,
+                        java.math.BigDecimal.ZERO, "L", "Litro", "L")), List.of(),
+                new PublicCustody("Punto de presentación registrado. Dirección exacta protegida por privacidad",
+                        null, List.of(), now, false));
     }
 
     @TestConfiguration

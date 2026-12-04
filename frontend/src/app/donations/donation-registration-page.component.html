@@ -14,7 +14,7 @@
     </div>
   </header>
   @if (error) { <div class="alert donation-message" role="alert">{{ error }}</div> }
-  @if (success) { <p class="donation-message donation-success" role="status">{{ success }}</p> }
+  @if (success) { <div class="donation-message donation-success" [class.dismissible-success]="isCatalogPage" role="status"><span>{{ success }}</span>@if (isCatalogPage) { <button type="button" class="dismiss-success" aria-label="Cerrar mensaje de confirmación" (click)="success = null">×</button> }</div> }
   @if (loading) { <p class="donation-message donation-loading" role="status">Cargando catálogos…</p> }
   @else {
     @if (!isCatalogPage && canRegister) {

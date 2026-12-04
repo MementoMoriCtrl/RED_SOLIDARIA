@@ -7,103 +7,76 @@ import { routes } from '../app.routes';
 import { DonationTracePageComponent } from './donation-trace-page.component';
 import { DonationTrace } from './donation-trace.model';
 
+const emptyTrace = (): DonationTrace => ({ codigoTrazabilidad:'RS-TRACE-2', fechaRegistro:'2026-04-02T10:00:00',
+  fechaIngreso:null, estado:'REGISTRADA', centroAcopio:null, detalles:[], movimientos:[],
+  trazabilidad:{ presentacion:'Punto de presentación registrado. Dirección exacta protegida por privacidad',
+    emergencia:null, recursos:[], ultimaActualizacion:null, recepcionAcopioConfirmada:false } });
+
 describe('DonationTracePageComponent', () => {
   let fixture: ComponentFixture<DonationTracePageComponent>;
   let http: HttpTestingController;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [DonationTracePageComponent],
-      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
-    }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [DonationTracePageComponent],
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()] }).compileComponents();
     fixture = TestBed.createComponent(DonationTracePageComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
   });
-
   afterEach(() => http.verify());
 
-  it('completes loading and renders a successful anonymous lookup', async () => {
+  it('completes loading for an anonymous lookup', async () => {
     expect(fixture.nativeElement.querySelector('#tracking-code')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('#login-username')).toBeNull();
-    fixture.componentInstance.codigo = 'RS-TRACE-2';
-    fixture.componentInstance.consultar();
+    fixture.componentInstance.codigo = 'RS-TRACE-2'; fixture.componentInstance.consultar();
     const request = http.expectOne('/api/donaciones/RS-TRACE-2');
     expect(request.request.method).toBe('GET');
-    expect(fixture.componentInstance.cargando).toBe(true);
-    fixture.detectChanges();
-    expect((fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
-    request.flush({
-      codigoTrazabilidad: 'RS-TRACE-2', fechaRegistro: '2026-04-02T10:00:00', emergencia: null,
-      recursos: [], estadoActual: 'REGISTRADA', explicacionEstado: 'Registrada', hitos: [],
-    });
-    await fixture.whenStable();
-
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush(emptyTrace()); await fixture.whenStable(); fixture.detectChanges();
     expect(fixture.componentInstance.cargando).toBe(false);
-    expect(fixture.componentInstance.resultado?.codigoTrazabilidad).toBe('RS-TRACE-2');
     expect(fixture.nativeElement.textContent).toContain('RS-TRACE-2');
-    expect(fixture.nativeElement.textContent).toContain('Consultar');
-    expect(fixture.nativeElement.textContent).not.toContain('Consultando');
-    expect((fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('renders only the public summary and confirmed milestones', () => {
-    fixture.componentInstance.codigo = 'RS-TRACE-2';
-    fixture.componentInstance.consultar();
-
-    const response: DonationTrace = {
-      codigoTrazabilidad: 'RS-TRACE-2',
-      fechaRegistro: '2026-04-02T10:00:00',
-      emergencia: 'Emergencia norte', recursos: ['Arroz'], estadoActual: 'REGISTRADA',
-      explicacionEstado: 'La donación fue registrada.',
-      hitos: [{ estado: 'REGISTRADA', explicacion: 'Donación registrada', fechaHora: '2026-04-02T10:00:00' }],
-    };
-    http.expectOne('/api/donaciones/RS-TRACE-2').flush(response);
-    fixture.detectChanges();
-
-    const page = fixture.nativeElement as HTMLElement;
-    expect(page.textContent).toContain('RS-TRACE-2');
-    expect(page.textContent).toContain('Emergencia norte');
-    expect(page.textContent).toContain('Arroz');
-    expect(page.textContent).toContain('Registrada');
-    expect(page.textContent).not.toContain('null');
-    expect(page.textContent).not.toContain('undefined');
+  it('shows independent resource milestones with their recorded quantities and dates', () => {
+    fixture.componentInstance.codigo = 'RS-MULTI'; fixture.componentInstance.consultar();
+    const response: DonationTrace = { ...emptyTrace(), codigoTrazabilidad:'RS-MULTI', estado:'EN_TRANSITO',
+      trazabilidad:{ ...emptyTrace().trazabilidad, emergencia:'Emergencia norte' },
+      detalles:[
+        { recursoNombre:'Agua potable', cantidadDonada:100, cantidadRecibidaAcopio:80, unidadCodigo:'UND', unidadNombre:'Unidad', unidadSimbolo:null },
+        { recursoNombre:'Arroz', cantidadDonada:25, cantidadRecibidaAcopio:0, unidadCodigo:'KG', unidadNombre:'Kilogramo', unidadSimbolo:'kg' },
+      ],
+      movimientos:[{ estadoAnterior:'RECIBIDA', estadoNuevo:'EN_TRANSITO', fechaHora:'2026-04-02T12:00:00', ubicacion:null,
+        descripcion:'Traslado al centro de distribución', recurso:'Agua potable', unidad:'UND', cantidadEnviada:60, cantidadRecibida:null },
+      { estadoAnterior:null, estadoNuevo:'RECIBIDA', fechaHora:'2026-04-02T12:30:00', ubicacion:null,
+        descripcion:'Confirmación sin recurso asociado', recurso:null, unidad:null, cantidadEnviada:null, cantidadRecibida:null }] };
+    http.expectOne('/api/donaciones/RS-MULTI').flush(response); fixture.detectChanges();
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Agua potable'); expect(text).toContain('100'); expect(text).toContain('80');
+    expect(text).toContain('Traslado al centro de distribución'); expect(text).toContain('60');
+    expect(text).toContain('02/04/2026, 12:00');
+    expect(text).toContain('Arroz'); expect(fixture.componentInstance.movementsFor('Arroz')).toHaveLength(0);
+    expect(text).toContain('Confirmaciones generales'); expect(text).toContain('no vincula estos hitos');
+    expect(text).not.toContain('responsableNombre'); expect(text).not.toContain('direccionInstitucional');
   });
 
-  it('shows not found and clears loading for an unknown public tracking code', async () => {
-    fixture.componentInstance.codigo = 'RS-MISSING';
-    fixture.componentInstance.consultar();
-    expect(fixture.componentInstance.cargando).toBe(true);
-    http.expectOne('/api/donaciones/RS-MISSING').flush({}, { status: 404, statusText: 'Not Found' });
-    await fixture.whenStable();
+  it('shows only safe public fields and no private address or internal notes', () => {
+    fixture.componentInstance.codigo = 'RS-PRIVATE'; fixture.componentInstance.consultar();
+    const response = { ...emptyTrace(), centroAcopio:{ nombre:'Centro de Acopio', ubicacion:'Dirección institucional' },
+      trazabilidad:{ ...emptyTrace().trazabilidad, recursos:[{ recurso:'Arroz', unidad:'kg', estadoLogistico:'EN_TRANSITO',
+        ultimaCustodiaConfirmada:null, ultimaConfirmacion:null, ultimaActualizacion:null, posiciones:[], movimientos:[], aclaracion:'Datos públicos',
+        cantidades:{ declarada:2, recibidaConfirmada:1, enTransito:0, enDistribucion:0, disponibleDistribucion:0, asignada:0, entregada:0 }, asignaciones:[] }] } };
+    http.expectOne('/api/donaciones/RS-PRIVATE').flush(response); fixture.detectChanges();
+    const text = fixture.nativeElement.textContent;
+    expect(text).not.toContain('Dirección institucional'); expect(text).not.toContain('responsable');
+    expect(text).not.toContain('observaciones'); expect(text).not.toContain('Donante');
+  });
 
+  it('shows not found and links to organization access', async () => {
+    fixture.componentInstance.codigo = 'RS-MISSING'; fixture.componentInstance.consultar();
+    http.expectOne('/api/donaciones/RS-MISSING').flush({}, { status:404, statusText:'Not Found' }); await fixture.whenStable();
     expect(fixture.componentInstance.cargando).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('No encontramos una donación');
-    expect(fixture.nativeElement.textContent).toContain('Consultar');
-    expect(fixture.nativeElement.textContent).not.toContain('Consultando');
-  });
-
-  it('links to the separate organization access route', () => {
     const link = fixture.nativeElement.querySelector('a.org-login-link') as HTMLAnchorElement;
-    expect(link.textContent).toContain('Acceso para organizaciones');
     expect(link.getAttribute('href')).toBe('/acceso-organizaciones');
-  });
-  it('renders institutional evidence and marks collection receipt confirmed without using global state', async () => {
-    fixture.componentInstance.codigo = 'RS-RECEIVED';
-    fixture.componentInstance.consultar();
-    const place = { tipo: 'ACOPIO', nombre: 'Centro de Acopio Prueba 2', direccionInstitucional: 'Dirección institucional acopio' };
-    http.expectOne('/api/donaciones/RS-RECEIVED').flush({
-      codigoTrazabilidad: 'RS-RECEIVED', fechaRegistro: '2026-11-12T10:00:00', emergencia: null,
-      recursos: ['Arroz'], estadoActual: 'RECIBIDA', explicacionEstado: 'Recepción confirmada',
-      hitos: [{ estado: 'RECIBIDA', explicacion: 'Recepción confirmada', fechaHora: '2026-11-12T11:00:00' }],
-    });
-    await fixture.whenStable();
-    const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Recepción confirmada');
-    expect(text).not.toContain(place.nombre);
-    expect(text).not.toContain(place.direccionInstitucional);
-    expect(text).not.toContain('pendiente de confirmación documental');
-    expect(text).not.toContain('No indicada');
-    expect(text).not.toContain('Información de custodia no disponible');
   });
 });

@@ -1,17 +1,17 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
-import { DonationTrace } from './donation-trace.model';
+import { DonationTrace, PublicDonationMovement } from './donation-trace.model';
 import { DonationTraceService } from './donation-trace.service';
 import { AppShellComponent } from '../shared/app-shell.component';
 
 @Component({
   selector: 'app-donation-trace-page',
   standalone: true,
-  imports: [FormsModule, DatePipe, RouterLink, AppShellComponent],
+  imports: [FormsModule, DatePipe, DecimalPipe, RouterLink, AppShellComponent],
   templateUrl: './donation-trace-page.component.html',
   styleUrl: './donation-trace-page.component.css',
 })
@@ -24,10 +24,17 @@ export class DonationTracePageComponent {
   error: string | null = null;
   resultado: DonationTrace | null = null;
 
-  label(state: string): string {
-    return ({ REGISTRADA: 'Registrada', RECIBIDA: 'Recibida', EN_TRANSITO: 'En tránsito',
-      RECIBIDA_EN_DESTINO: 'Recibida en destino', ENTREGADA: 'Entregada a la población',
-      EN_VERIFICACION: 'En verificación', DEVUELTA: 'Devuelta' } as Record<string, string>)[state] ?? 'En verificación';
+  get resourceNames(): string[] { return [...new Set(this.resultado?.detalles.map(item => item.recursoNombre) ?? [])]; }
+  get generalMovements(): PublicDonationMovement[] { return this.resultado?.movimientos.filter(item => !item.recurso) ?? []; }
+  movementsFor(resource: string): PublicDonationMovement[] {
+    return this.resultado?.movimientos.filter(item => item.recurso === resource) ?? [];
+  }
+  unitLabel(code: string, name: string, symbol: string | null): string { return symbol || code || name; }
+  label(state: string | null): string {
+    if (!state) return 'Confirmación registrada';
+    return ({ REGISTRADA: 'Registrada', RECIBIDA: 'Recibida', ALMACENADA: 'Almacenada', CLASIFICADA: 'Clasificada',
+      EN_TRANSITO: 'En tránsito', RECIBIDA_EN_DESTINO: 'Recibida en destino', ENTREGADA: 'Entregada a la población',
+      EN_VERIFICACION: 'En verificación', INCIDENCIA: 'En verificación', DEVUELTA: 'Devuelta' } as Record<string, string>)[state] ?? 'Confirmación registrada';
   }
 
   consultar(): void {

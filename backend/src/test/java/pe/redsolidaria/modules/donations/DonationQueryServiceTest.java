@@ -121,13 +121,15 @@ class DonationQueryServiceTest {
 
         when(movement.getTipoEvento()).thenReturn("RECEPCION_DONACION");
         var publicResponse = service.findPublicByTrackingCode("RS-TRACE-1");
-        assertEquals("RECIBIDA",publicResponse.estadoActual());
-        assertTrue(publicResponse.hitos().stream().anyMatch(h -> "Recepción confirmada".equals(h.explicacion())));
+        assertEquals("RECIBIDA",publicResponse.estado());
         assertEquals("RS-TRACE-1", publicResponse.codigoTrazabilidad());
-        assertEquals(List.of("Agua"), publicResponse.recursos());
+        assertEquals("Agua", publicResponse.detalles().getFirst().recursoNombre());
+        assertEquals(new BigDecimal("20.000"), publicResponse.detalles().getFirst().cantidadDonada());
+        assertTrue(publicResponse.movimientos().stream().anyMatch(m -> "Verificación física confirmada".equals(m.descripcion())));
+        assertTrue(publicResponse.trazabilidad().recursos().isEmpty());
         assertFalse(publicResponse.toString().contains("Donante de prueba"));
         assertFalse(publicResponse.toString().contains("Ana"));
-        assertFalse(publicResponse.toString().contains("cantidad"));
+        assertFalse(publicResponse.toString().contains("observaciones"));
 
         var adminResponse = service.findAdministrativeById(31L);
         assertEquals(31L, adminResponse.id());

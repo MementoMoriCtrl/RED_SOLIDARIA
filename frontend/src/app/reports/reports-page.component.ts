@@ -4,8 +4,9 @@ import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { PdfExportService } from '../shared/pdf-export.service';
 import { AppShellComponent } from '../shared/app-shell.component';
-import { DeliveryReportPage, ReportsService } from './reports.service';
+import { DeliveryReportItem, DeliveryReportPage, ReportsService } from './reports.service';
 
 @Component({
   selector: 'app-reports-page', standalone: true,
@@ -24,6 +25,8 @@ import { DeliveryReportPage, ReportsService } from './reports.service';
       <form (ngSubmit)="load(0)"><label>Desde <input type="date" name="from" [(ngModel)]="from" /></label>
       <label>Hasta <input type="date" name="to" [(ngModel)]="to" /></label>
       <button type="submit" [disabled]="loading">Buscar</button></form>
+      <button type="button" class="secondary-button" [disabled]="loading || exporting" (click)="exportPdf()">{{ exporting ? 'Preparando PDF…' : 'Exportar PDF' }}</button>
+      @if (exportMessage) { <p role="status">{{ exportMessage }}</p> }
       @if (error) { <p role="alert">{{ error }}</p> }
       @if (loading) { <p role="status">Cargando entregas…</p> }
       @else if (!error && result.content.length === 0) { <p role="status">No hay entregas para los filtros seleccionados.</p> }
@@ -40,7 +43,9 @@ import { DeliveryReportPage, ReportsService } from './reports.service';
 export class ReportsPageComponent implements OnInit {
   private readonly api = inject(ReportsService);
   private readonly cd = inject(ChangeDetectorRef);
+  private readonly pdf = inject(PdfExportService);
   from = ''; to = ''; loading = false; error: string | null = null;
+  exporting = false; exportMessage: string | null = null;
   result: DeliveryReportPage = { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0, last: true };
   ngOnInit(): void { this.load(); }
   load(page = 0): void {
@@ -53,5 +58,28 @@ export class ReportsPageComponent implements OnInit {
           : response.status === 403 ? 'Tu cuenta no tiene permiso para consultar los reportes.'
           : response.status === 400 ? 'Revisa las fechas seleccionadas.' : 'No se pudieron cargar las entregas.';
       } });
+  }
+  async exportPdf(): Promise<void> {
+    if (this.loading || this.exporting || (this.from && this.to && this.from > this.to)) return;
+    const target = this.pdf.openPrintWindow();
+    if (!target) { this.exportMessage = 'Permite la ventana emergente para preparar el PDF.'; return; }
+    this.exporting = true; this.exportMessage = null;
+    const filters = { from:this.from, to:this.to };
+    try {
+      const rows = await this.api.allDeliveries(filters.from, filters.to);
+      if (!rows.length) { this.pdf.closePrintWindow(target); this.exportMessage = 'No hay resultados para exportar.'; return; }
+      this.pdf.printReport<DeliveryReportItem>(target, 'Reporte de entregas', `reporte-entregas-${PdfExportService.dateStamp()}.pdf`, [
+        { label:'Desde', value:filters.from || 'Sin límite' }, { label:'Hasta', value:filters.to || 'Sin límite' },
+      ], [
+        { header:'Fecha', value:row => new Date(row.fecha).toLocaleString('es-PE') },
+        { header:'Emergencia / zona', value:row => `${row.emergencia} / ${row.zona}` },
+        { header:'Necesidad', value:row => row.necesidadId }, { header:'Donación', value:row => row.codigoDonacion },
+        { header:'Recurso / unidad', value:row => `${row.recurso} / ${row.unidad}` },
+        { header:'Asignada en evento', value:row => row.cantidadAsignada }, { header:'Entregada en evento', value:row => row.cantidadEntregada },
+      ], rows);
+      this.exportMessage = 'Se abrió la vista de impresión. Selecciona “Guardar como PDF” para descargar el reporte completo.';
+    } catch {
+      this.pdf.closePrintWindow(target); this.exportMessage = 'No se pudo preparar el reporte PDF. Inténtalo nuevamente.';
+    } finally { this.exporting = false; this.cd.markForCheck(); }
   }
 }

@@ -1,5 +1,7 @@
 :host { display: block; min-height: 100vh; }
 .donation-filters { display: grid; grid-template-columns: minmax(220px, 1.4fr) minmax(180px, 1fr) auto; align-items: end; gap: .85rem; }
+.export-toolbar { display:flex; justify-content:flex-end; margin-top:.75rem; }
+.export-feedback { color:var(--muted); font-size:.82rem; }
 .donation-table-wrap { margin-top: 1rem; overflow-x: auto; padding: 0; }
 .donation-table td:nth-child(3) span { display: block; white-space: normal; }
 .tracking-code { color: var(--navy); font-weight: 750; }

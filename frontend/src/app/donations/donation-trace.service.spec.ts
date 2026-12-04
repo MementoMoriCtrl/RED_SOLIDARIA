@@ -23,7 +23,9 @@ describe('DonationTraceService', () => {
     const response: DonationTrace = {
       codigoTrazabilidad: 'RS-TRACE-2',
       fechaRegistro: '2026-04-02T10:00:00',
-      emergencia: null, recursos: [], estadoActual: 'REGISTRADA', explicacionEstado: 'Registrada', hitos: [],
+      fechaIngreso: null, estado: 'REGISTRADA', centroAcopio: null, detalles: [], movimientos: [],
+      trazabilidad: { presentacion:'Punto de presentación registrado. Dirección exacta protegida por privacidad',
+        emergencia:null, recursos:[], ultimaActualizacion:null, recepcionAcopioConfirmada:false },
     };
     let result: DonationTrace | undefined;
 

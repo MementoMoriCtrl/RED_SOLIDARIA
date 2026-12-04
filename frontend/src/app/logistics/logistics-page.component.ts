@@ -8,6 +8,7 @@ import { SessionAuthService } from '../auth/session-auth.service';
 import { AppShellComponent } from '../shared/app-shell.component';
 import { Observable } from 'rxjs';
 import { DispatchRequest, DistributionCenter, LogisticsApiService, LogisticsStock, ReceiveRequest, Transfer, ResolutionRequest, TransferResolution } from './logistics-api.service';
+import { PdfExportService } from '../shared/pdf-export.service';
 type Pending = { kind: 'dispatch'; request: DispatchRequest } | { kind: 'receive'; id: string; request: ReceiveRequest } | { kind: 'resolve'; id: string; request: ResolutionRequest };
 @Component({
   selector: 'app-logistics-page', standalone: true,
@@ -18,8 +19,10 @@ export class LogisticsPageComponent implements OnInit {
   private readonly api = inject(LogisticsApiService);
   private readonly auth = inject(SessionAuthService);
   private readonly cd = inject(ChangeDetectorRef);
+  private readonly pdf = inject(PdfExportService);
   centers: DistributionCenter[] = []; stock: LogisticsStock[] = []; transfers: Transfer[] = [];
   loading = false; saving = false; error: string | null = null; success: string | null = null;
+  exporting = false; exportMessage: string | null = null;
   stockPage = 0; historyPage = 0;
   source: LogisticsStock | null = null; destination: number | null = null; quantity: number | null = null; notes = '';
   selectedTransfer: Transfer | null = null; received: number | null = null; receiptNotes = '';
@@ -39,6 +42,30 @@ export class LogisticsPageComponent implements OnInit {
       .pipe(finalize(() => { this.loading = false; this.cd.markForCheck(); }))
       .subscribe({ next: result => { this.centers = result.centers; this.stock = result.stock; this.transfers = result.history; this.resolutions = result.resolutions; },
         error: (error: HttpErrorResponse) => this.error = this.message(error) });
+  }
+  async exportPdf(): Promise<void> {
+    if (this.loading || this.saving || this.exporting) return;
+    const target = this.pdf.openPrintWindow();
+    if (!target) { this.exportMessage = 'Permite la ventana emergente para preparar el PDF.'; return; }
+    this.exporting = true; this.exportMessage = null;
+    try {
+      const rows = await this.api.allStock();
+      if (!rows.length) { this.pdf.closePrintWindow(target); this.exportMessage = 'No hay resultados para exportar.'; return; }
+      const emergencyId = this.auth.profile()?.emergenciaAsignadaId;
+      this.pdf.printReport(target, 'Reporte de inventario actual', `reporte-inventario-${PdfExportService.dateStamp()}.pdf`, [
+        { label:'Alcance', value:emergencyId ? `Emergencia #${emergencyId}` : 'Ámbito global autorizado' },
+      ], [
+        { header:'Lote / donación', value:row => row.codigoTrazabilidad }, { header:'Centro de acopio', value:row => row.centroAcopio },
+        { header:'Recurso', value:row => row.recurso }, { header:'Unidad', value:row => row.unidad },
+        { header:'Recibida acopio', value:row => row.recibidaAcopio }, { header:'Libre acopio', value:row => row.disponibleAcopio },
+        { header:'Trasladada', value:row => row.trasladada }, { header:'En tránsito', value:row => row.enTransito },
+        { header:'Recibida distribución', value:row => row.recibidaDistribucion }, { header:'Libre distribución', value:row => row.disponibleDistribucion },
+        { header:'Diferencia', value:row => row.diferencia }, { header:'Reserva histórica', value:row => row.reservaHistoricaSinDistribucion },
+      ], rows);
+      this.exportMessage = 'Se abrió la vista de impresión. Selecciona “Guardar como PDF” para descargar el inventario completo.';
+    } catch {
+      this.pdf.closePrintWindow(target); this.exportMessage = 'No se pudo preparar el reporte PDF. Inténtalo nuevamente.';
+    } finally { this.exporting = false; this.cd.markForCheck(); }
   }
   selectSource(source: LogisticsStock) { this.source = source; this.quantity = null; this.notes = ''; this.selectedTransfer = null; }
   selectTransfer(transfer: Transfer) { this.selectedTransfer = transfer; this.received = transfer.cantidadEnviada; this.receiptNotes = ''; this.source = null; }

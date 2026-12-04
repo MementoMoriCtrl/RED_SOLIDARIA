@@ -18,6 +18,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 import pe.redsolidaria.config.SecurityConfiguration;
+import pe.redsolidaria.config.EmergencyAuthorization;
 import pe.redsolidaria.modules.access.persistence.UserRepository;
 import pe.redsolidaria.modules.access.domain.UserAccount;
 import pe.redsolidaria.modules.donations.api.*;
@@ -35,7 +36,10 @@ class DonationCustodyPrivacyWebTest {
     @Autowired DonationRepository donations;
     @Autowired DonationMovementRepository movements;
     @Autowired DonationCustodyRepository logistics;
+    @Autowired EmergencyAuthorization authorization;
     @BeforeEach void fixture() {
+        when(authorization.canAccessDonation(any(), eq(1L))).thenAnswer(call ->
+            "admin".equals(call.getArgument(0, org.springframework.security.core.Authentication.class).getName()));
         var donation=mock(Donation.class); var line=mock(DonationLine.class);
         var resource=mock(pe.redsolidaria.modules.resources.domain.Resource.class); var unit=mock(MeasurementUnit.class);
         var donor=mock(Donor.class); var center=mock(CollectionCenter.class);
@@ -126,6 +130,7 @@ class DonationCustodyPrivacyWebTest {
             .andExpect(jsonPath("$.trazabilidad.recursos[0].cantidades.entregada").value(0));
     }
     @TestConfiguration static class Dependencies {
+        @Bean(name = "emergencyAuthorization") EmergencyAuthorization authorization() { return mock(EmergencyAuthorization.class); }
         @Bean DonationRepository donations() { return mock(DonationRepository.class); }
         @Bean DonationMovementRepository movements() { return mock(DonationMovementRepository.class); }
         @Bean DonationCustodyRepository logistics() { return mock(DonationCustodyRepository.class); }

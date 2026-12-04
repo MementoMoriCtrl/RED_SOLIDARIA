@@ -15,11 +15,13 @@
     <label>Inicio desde <input type="date" name="filterFrom" [(ngModel)]="filterFrom" /></label>
     <label>Inicio hasta <input type="date" name="filterTo" [(ngModel)]="filterTo" /></label>
     <button class="primary-button" type="submit" [disabled]="loading">{{ loading ? 'Buscando…' : 'Buscar' }}</button>
+    <button class="secondary-button" type="button" [disabled]="loading || exporting" (click)="exportPdf()">{{ exporting ? 'Preparando PDF…' : 'Exportar PDF' }}</button>
     @if (isMaster) { <button class="secondary-button" type="button" [disabled]="saving || loadingDetail" (click)="newEmergency()">Nueva emergencia</button> }
   </form>
 
   @if (error) { <div class="alert" role="alert">{{ error }}</div> }
   @if (success) { <div class="success-message" role="status">{{ success }}</div> }
+  @if (exportMessage) { <p class="muted" role="status">{{ exportMessage }}</p> }
   @if (loading) {
     <section class="panel state-panel" role="status"><span class="spinner" aria-hidden="true"></span>Cargando emergencias…</section>
   } @else if (!error && emergencies.length === 0) {

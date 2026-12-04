@@ -21,6 +21,8 @@
     <label>Fecha de registro hasta <input type="date" name="fechaHasta" [(ngModel)]="fechaHasta" /></label>
     <button class="primary-button" type="submit" [disabled]="loading">{{ loading ? 'Buscando…' : 'Buscar' }}</button>
   </form>
+  <div class="export-toolbar"><button class="secondary-button" type="button" [disabled]="loading || exporting" (click)="exportPdf()">{{ exporting ? 'Preparando PDF…' : 'Exportar PDF' }}</button></div>
+  @if (exportMessage) { <p class="export-feedback" role="status">{{ exportMessage }}</p> }
 
   @if (error) { <div class="alert" role="alert">{{ error }}</div> }
   @if (loading) {

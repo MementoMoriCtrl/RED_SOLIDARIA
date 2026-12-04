@@ -18,25 +18,58 @@
     <div class="results" aria-live="polite">
       <section class="panel overview" aria-labelledby="overview-title">
         <div class="section-heading"><div><p class="eyebrow">RESUMEN</p><h2 id="overview-title">Seguimiento de la donación</h2></div>
-          <span class="status-badge">{{ label(donacion.estadoActual) }}</span></div>
-        <p class="state-explanation">{{ donacion.explicacionEstado }}</p>
+          <span class="status-badge">{{ label(donacion.estado) }}</span></div>
+        <p class="state-explanation">Estado actual: {{ label(donacion.estado) }}.</p>
         <dl class="summary-grid">
           <div class="summary-item tracking"><dt>Código de trazabilidad</dt><dd class="tracking-code">{{ donacion.codigoTrazabilidad }}</dd></div>
           <div class="summary-item"><dt>Fecha de registro</dt><dd>{{ donacion.fechaRegistro ? (donacion.fechaRegistro | date:'dd/MM/yyyy, HH:mm') : 'No disponible' }}</dd></div>
-          @if (donacion.emergencia) { <div class="summary-item"><dt>Emergencia o destino general</dt><dd>{{ donacion.emergencia }}</dd></div> }
-          <div class="summary-item"><dt>Recurso donado</dt><dd>{{ donacion.recursos.join(', ') || 'No disponible' }}</dd></div>
+          @if (donacion.trazabilidad.emergencia) { <div class="summary-item"><dt>Emergencia o destino general</dt><dd>{{ donacion.trazabilidad.emergencia }}</dd></div> }
+          <div class="summary-item"><dt>Recursos donados</dt><dd>{{ resourceNames.join(', ') || 'No disponible' }}</dd></div>
         </dl>
       </section>
       <section class="panel" aria-labelledby="history-title">
         <div class="section-heading"><div><p class="eyebrow">RECORRIDO</p><h2 id="history-title">Hitos confirmados</h2></div></div>
-        <ol class="timeline">
-          @for (hito of donacion.hitos; track $index) {
-            <li class="timeline-entry"><span class="timeline-marker" aria-hidden="true"></span><article class="movement-card">
-              <strong>{{ label(hito.estado) }}</strong><p>{{ hito.explicacion }}</p>
-              @if (hito.fechaHora) { <time>{{ hito.fechaHora | date:'dd/MM/yyyy, HH:mm' }}</time> }
-            </article></li>
-          }
-        </ol>
+        @for (detalle of donacion.detalles; track $index) {
+          <section class="resource-timeline" [attr.aria-label]="'Historial de ' + detalle.recursoNombre">
+            <h3>{{ detalle.recursoNombre }}</h3>
+            <p>Declarada: {{ detalle.cantidadDonada | number:'1.0-3' }} {{ unitLabel(detalle.unidadCodigo, detalle.unidadNombre, detalle.unidadSimbolo) }} ·
+              Recibida en acopio: {{ detalle.cantidadRecibidaAcopio | number:'1.0-3' }} {{ unitLabel(detalle.unidadCodigo, detalle.unidadNombre, detalle.unidadSimbolo) }}</p>
+            <ol class="timeline">
+              <li class="timeline-entry"><span class="timeline-marker" aria-hidden="true"></span><article class="movement-card">
+                <strong>Registrada</strong><p>Donación presentada</p>
+                <p>{{ detalle.cantidadDonada | number:'1.0-3' }} {{ unitLabel(detalle.unidadCodigo, detalle.unidadNombre, detalle.unidadSimbolo) }}</p>
+                <time>{{ donacion.fechaRegistro | date:'dd/MM/yyyy, HH:mm' }}</time>
+              </article></li>
+              @for (movimiento of movementsFor(detalle.recursoNombre); track $index) {
+                <li class="timeline-entry"><span class="timeline-marker" aria-hidden="true"></span><article class="movement-card">
+                  <strong>{{ label(movimiento.estadoNuevo) }}</strong><p>{{ movimiento.descripcion }}</p>
+                  @if (movimiento.cantidadEnviada !== null || movimiento.cantidadRecibida !== null) {
+                    <p>{{ movimiento.cantidadEnviada !== null ? 'Enviada: ' + (movimiento.cantidadEnviada | number:'1.0-3') : '' }}
+                      @if (movimiento.cantidadEnviada !== null && movimiento.cantidadRecibida !== null) { · }
+                      {{ movimiento.cantidadRecibida !== null ? 'Recibida: ' + (movimiento.cantidadRecibida | number:'1.0-3') : '' }}
+                      {{ unitLabel(detalle.unidadCodigo, detalle.unidadNombre, detalle.unidadSimbolo) }}</p>
+                  }
+                  @if (movimiento.fechaHora) { <time>{{ movimiento.fechaHora | date:'dd/MM/yyyy, HH:mm' }}</time> }
+                </article></li>
+              }
+            </ol>
+          </section>
+        }
+        @if (generalMovements.length) {
+          <section class="resource-timeline"><h3>Confirmaciones generales</h3><p>El registro disponible no vincula estos hitos con un recurso específico.</p>
+            <ol class="timeline">
+              @for (movimiento of generalMovements; track $index) {
+                <li class="timeline-entry"><span class="timeline-marker" aria-hidden="true"></span><article class="movement-card">
+                  <strong>{{ label(movimiento.estadoNuevo) }}</strong><p>{{ movimiento.descripcion }}</p>
+                  @if (movimiento.fechaHora) { <time>{{ movimiento.fechaHora | date:'dd/MM/yyyy, HH:mm' }}</time> }
+                </article></li>
+              }
+            </ol>
+          </section>
+        }
+        @if (!donacion.detalles.length && !donacion.movimientos.length) {
+          <p role="status">No hay hitos adicionales registrados.</p>
+        }
       </section>
     </div>
   }

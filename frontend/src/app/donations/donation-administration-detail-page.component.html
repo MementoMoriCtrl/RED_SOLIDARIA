@@ -15,7 +15,6 @@
     @if (item.trazabilidadAdministrativa; as trace) {
       <section class="panel admin-detail-section"><h2>Lugar original de presentación / punto de recogida</h2>
         <p>{{ trace.lugarPresentacion || 'Dirección original no disponible' }}</p>
-        <p class="muted-copy">Dato privado. No representa la ubicación logística actual.</p>
       </section>
       <app-donation-custody [data]="trace.situacion" [donationState]="item.estado" />
       <section class="panel admin-detail-section"><h2>Saldos brutos de conciliación</h2>

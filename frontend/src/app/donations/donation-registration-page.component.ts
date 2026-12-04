@@ -238,7 +238,7 @@ export class DonationRegistrationPageComponent implements OnInit {
       detalles: this.lines.map(line => ({ recursoId: line.recursoId!, cantidad: line.cantidad! })) };
     this.saving = true; this.error = null; this.success = null;
     this.api.register(request).pipe(finalize(() => { this.saving = false; this.cd.markForCheck(); }))
-      .subscribe({ next: result => { this.created = result; this.success = `Donación registrada: ${result.codigoTrazabilidad}. Presentada físicamente, pendiente de verificación. No genera existencias.`; },
+      .subscribe({ next: result => { this.created = result; this.success = `Donación registrada: ${result.codigoTrazabilidad}. Presentada físicamente, pendiente de verificación.`; },
         error: (response: HttpErrorResponse) => {
           this.registrationUnconfirmed = response.status === 0 || response.status >= 500;
           this.error = this.registrationUnconfirmed ? 'El registro no fue confirmado. Verifica el listado con un administrador antes de repetirlo para evitar duplicados.' : this.message(response);

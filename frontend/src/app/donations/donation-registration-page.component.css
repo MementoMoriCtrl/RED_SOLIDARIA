@@ -26,6 +26,10 @@ input.ng-invalid.ng-touched, select.ng-invalid.ng-touched { border-color: var(--
 .donation-result-title span { color: var(--muted); font-size: .72rem; white-space: nowrap; }
 .donation-empty { margin: 1rem 0 0; }
 .donation-message { margin-block: .85rem; }
+.dismissible-success { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+.dismiss-success { flex:0 0 auto; display:grid; place-items:center; width:1.8rem; height:1.8rem; padding:0; border:0; border-radius:50%; background:transparent; color:inherit; font-size:1.25rem; line-height:1; cursor:pointer; }
+.dismiss-success:hover { background:rgb(0 0 0 / 6%); }
+.dismiss-success:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
 .donation-fields { min-width: 0; padding: 0; margin: 0; border: 0; }
 .donation-help { margin: 0; font-size: .75rem; font-weight: 400; }
 .donation-resources { display: grid; gap: 1rem; padding-block: 1.25rem; border-block: 1px solid var(--border); }

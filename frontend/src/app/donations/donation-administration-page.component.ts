@@ -4,7 +4,9 @@ import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { AppShellComponent } from '../shared/app-shell.component';
+import { PdfExportService } from '../shared/pdf-export.service';
 import { AdministrativeDonationListItem } from './donation-admin.model';
 import { DonationAdminService } from './donation-admin.service';
 
@@ -18,12 +20,15 @@ import { DonationAdminService } from './donation-admin.service';
 export class DonationAdministrationPageComponent implements OnInit {
   private readonly api = inject(DonationAdminService);
   private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly pdf = inject(PdfExportService);
 
   donations: AdministrativeDonationListItem[] = [];
   codigo = '';
   estado = '';
   fechaDesde = ''; fechaHasta = '';
   loading = true;
+  exporting = false;
+  exportMessage: string | null = null;
   error: string | null = null;
 
   ngOnInit(): void { this.load(); }
@@ -41,6 +46,32 @@ export class DonationAdministrationPageComponent implements OnInit {
       next: (donations) => this.donations = donations,
       error: (response: HttpErrorResponse) => this.error = this.errorMessage(response),
     });
+  }
+
+  async exportPdf(): Promise<void> {
+    if (this.loading || this.exporting) return;
+    const target = this.pdf.openPrintWindow();
+    if (!target) { this.exportMessage = 'Permite la ventana emergente para preparar el PDF.'; return; }
+    this.exporting = true; this.exportMessage = null;
+    const filters = { codigo:this.codigo, estado:this.estado, fechaDesde:this.fechaDesde, fechaHasta:this.fechaHasta };
+    try {
+      const rows = await firstValueFrom(this.api.list(filters));
+      if (!rows.length) { this.pdf.closePrintWindow(target); this.exportMessage = 'No hay resultados para exportar.'; return; }
+      this.pdf.printReport(target, 'Reporte de donaciones', `reporte-donaciones-${PdfExportService.dateStamp()}.pdf`, [
+        { label:'Código', value:filters.codigo || 'Todos' }, { label:'Estado', value:filters.estado || 'Todos' },
+        { label:'Desde', value:filters.fechaDesde || 'Sin límite' }, { label:'Hasta', value:filters.fechaHasta || 'Sin límite' },
+      ], [
+        { header:'Código', value:row => row.codigoTrazabilidad },
+        { header:'Fecha de registro', value:row => new Date(row.fechaRegistro).toLocaleString('es-PE') },
+        { header:'Donante', value:row => row.donante.nombre },
+        { header:'Emergencia', value:row => row.emergenciaNombre },
+        { header:'Centro de acopio', value:row => row.centroAcopio?.nombre },
+        { header:'Estado', value:row => row.estado },
+      ], rows);
+      this.exportMessage = 'Se abrió la vista de impresión. Selecciona “Guardar como PDF” para descargar el reporte completo.';
+    } catch {
+      this.pdf.closePrintWindow(target); this.exportMessage = 'No se pudo preparar el reporte PDF. Inténtalo nuevamente.';
+    } finally { this.exporting = false; this.changeDetector.markForCheck(); }
   }
 
   private errorMessage(response: HttpErrorResponse): string {

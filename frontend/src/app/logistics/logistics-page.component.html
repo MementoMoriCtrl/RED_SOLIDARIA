@@ -5,11 +5,13 @@
   </section>
   @if (error) { <p class="alert" role="alert">{{ error }}</p> }
   @if (success) { <p role="status">{{ success }}</p> }
+  @if (exportMessage) { <p role="status">{{ exportMessage }}</p> }
   @if (pending) {
     <section class="panel"><h2>Operación pendiente de confirmación</h2><p>UUID: {{ pending.request.operacionId }}. Los datos se conservan para evitar duplicaciones.</p>
       <button type="button" [disabled]="saving" (click)="retry()">Reintentar la misma operación</button></section>
   }
   <button type="button" [disabled]="loading || saving" (click)="load()">Recargar existencias e historial</button>
+  <button class="secondary-button" type="button" [disabled]="loading || saving || exporting" (click)="exportPdf()">{{ exporting ? 'Preparando PDF…' : 'Exportar PDF' }}</button>
   @if (loading) { <p role="status">Cargando logística…</p> }
   @else {
     <section class="panel"><h2>Existencias por lote de donación</h2>

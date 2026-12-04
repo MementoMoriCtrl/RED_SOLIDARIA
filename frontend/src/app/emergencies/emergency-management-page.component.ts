@@ -12,6 +12,7 @@ import { AffectedZone, CreateEmergencyRequest, EmergencyDetail, EmergencyListIte
 import { SessionAuthService } from '../auth/session-auth.service';
 import { AccessApiService } from '../admin/access-api.service';
 import { AdministrativeUser } from '../admin/access.model';
+import { PdfExportService } from '../shared/pdf-export.service';
 
 @Component({
   selector: 'app-emergency-management-page', standalone: true,
@@ -24,6 +25,7 @@ export class EmergencyManagementPageComponent implements OnInit {
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly auth = inject(SessionAuthService);
   private readonly accessApi = inject(AccessApiService);
+  private readonly pdf = inject(PdfExportService);
   readonly emergencyTypes = EMERGENCY_TYPES;
   readonly initialStates = INITIAL_EMERGENCY_STATES;
   readonly stateOptions: readonly string[] = [...INITIAL_EMERGENCY_STATES, 'Completada'];
@@ -32,6 +34,7 @@ export class EmergencyManagementPageComponent implements OnInit {
   selected: EmergencyDetail | null = null;
   page = 0; totalPages = 0; totalElements = 0; last = true;
   loading = true; loadingDetail = false; saving = false;
+  exporting = false; exportMessage: string | null = null;
   error: string | null = null; success: string | null = null;
   text = ''; stateFilter = '';
   filterFrom = ''; filterTo = '';
@@ -61,6 +64,29 @@ export class EmergencyManagementPageComponent implements OnInit {
         this.totalPages = result.totalPages; this.totalElements = result.totalElements; this.last = result.last; },
       error: (response: HttpErrorResponse) => { this.error = this.errorMessage(response); },
     });
+  }
+
+  async exportPdf(): Promise<void> {
+    if (this.loading || this.exporting || (this.filterFrom && this.filterTo && this.filterFrom > this.filterTo)) return;
+    const target = this.pdf.openPrintWindow();
+    if (!target) { this.exportMessage = 'Permite la ventana emergente para preparar el PDF.'; return; }
+    this.exporting = true; this.exportMessage = null;
+    const filters = { text:this.text, state:this.stateFilter, from:this.filterFrom, to:this.filterTo };
+    try {
+      const rows = await this.api.all(filters.text, filters.state, filters.from, filters.to);
+      if (!rows.length) { this.pdf.closePrintWindow(target); this.exportMessage = 'No hay resultados para exportar.'; return; }
+      this.pdf.printReport(target, 'Reporte de emergencias', `reporte-emergencias-${PdfExportService.dateStamp()}.pdf`, [
+        { label:'Nombre o tipo', value:filters.text || 'Todos' }, { label:'Estado', value:filters.state || 'Todos' },
+        { label:'Inicio desde', value:filters.from || 'Sin límite' }, { label:'Inicio hasta', value:filters.to || 'Sin límite' },
+      ], [
+        { header:'ID', value:row => row.id }, { header:'Emergencia', value:row => row.nombre },
+        { header:'Tipo', value:row => row.tipo }, { header:'Fecha de inicio', value:row => row.fechaInicio },
+        { header:'Fecha de fin', value:row => row.fechaFin }, { header:'Estado', value:row => row.estado },
+      ], rows);
+      this.exportMessage = 'Se abrió la vista de impresión. Selecciona “Guardar como PDF” para descargar el reporte completo.';
+    } catch {
+      this.pdf.closePrintWindow(target); this.exportMessage = 'No se pudo preparar el reporte PDF. Inténtalo nuevamente.';
+    } finally { this.exporting = false; this.changeDetector.markForCheck(); }
   }
 
   newEmergency(): void {

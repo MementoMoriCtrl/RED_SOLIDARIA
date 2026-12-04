@@ -1,5 +1,6 @@
 ﻿import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 export interface DistributionCenter { id: number; nombre: string; ubicacion: string | null; descripcion: string | null; }
 export interface LogisticsStock {
   detalleDonacionId: number; codigoTrazabilidad: string; centroAcopioId: number | null; centroAcopio: string | null;
@@ -28,6 +29,14 @@ export class LogisticsApiService {
       : this.http.put<void>(`${this.base}/centros-distribucion/${id}`, request);
   }
   stock(page = 0) { return this.http.get<LogisticsStock[]>(`${this.base}/existencias`, { params: { page } }); }
+  async allStock(): Promise<LogisticsStock[]> {
+    const rows: LogisticsStock[] = [];
+    for (let page = 0; ; page++) {
+      const batch = await firstValueFrom(this.stock(page));
+      rows.push(...batch);
+      if (batch.length < 20) return rows;
+    }
+  }
   history(page = 0) { return this.http.get<Transfer[]>(`${this.base}/traslados`, { params: { page } }); }
   dispatch(request: DispatchRequest) { return this.http.post<Transfer>(`${this.base}/traslados`, request); }
   receive(id: string, request: ReceiveRequest) { return this.http.post<Transfer>(`${this.base}/traslados/${id}/recepcion`, request); }

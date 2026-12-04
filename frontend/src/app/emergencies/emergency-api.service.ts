@@ -1,7 +1,8 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AffectedZone, CreateEmergencyRequest, EmergencyDetail, EmergencyManager, EmergencyPage, ManagerAssignmentHistoryItem, SaveAffectedZoneRequest, SaveEmergencyRequest } from './emergency.model';
+import { firstValueFrom } from 'rxjs';
+import { AffectedZone, CreateEmergencyRequest, EmergencyDetail, EmergencyListItem, EmergencyManager, EmergencyPage, ManagerAssignmentHistoryItem, SaveAffectedZoneRequest, SaveEmergencyRequest } from './emergency.model';
 
 @Injectable({ providedIn: 'root' })
 export class EmergencyApiService {
@@ -15,6 +16,12 @@ export class EmergencyApiService {
     if (from) params = params.set('fechaDesde', from);
     if (to) params = params.set('fechaHasta', to);
     return this.http.get<EmergencyPage>(this.endpoint, { params });
+  }
+  async all(text: string, state: string, from: string, to: string): Promise<EmergencyListItem[]> {
+    const first = await firstValueFrom(this.list(text, state, 0, 100, from, to));
+    const rows = [...first.content];
+    for (let page = 1; page < first.totalPages; page++) rows.push(...(await firstValueFrom(this.list(text, state, page, 100, from, to))).content);
+    return rows;
   }
   findById(id: number): Observable<EmergencyDetail> { return this.http.get<EmergencyDetail>(`${this.endpoint}/${id}`); }
   create(request: CreateEmergencyRequest): Observable<EmergencyDetail> { return this.http.post<EmergencyDetail>(this.endpoint, request); }
