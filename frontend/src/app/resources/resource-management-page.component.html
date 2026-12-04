@@ -79,7 +79,7 @@
             <p class="resource-description">{{ resource.descripcion || 'Sin descripción' }}</p>
             <div class="resource-actions">
               <button class="secondary-button" type="button" (click)="editar(resource)">Editar</button>
-              <button class="text-button" type="button" (click)="toggleState(resource)" [disabled]="changingStateId !== null">
+              <button [class.destructive-button]="resource.estado === 'ACTIVO'" [class.positive-button]="resource.estado !== 'ACTIVO'" type="button" (click)="toggleState(resource)" [disabled]="changingStateId !== null">
                 {{ changingStateId === resource.id ? 'Actualizando…' : resource.estado === 'ACTIVO' ? 'Desactivar' : 'Activar' }}
               </button>
             </div>

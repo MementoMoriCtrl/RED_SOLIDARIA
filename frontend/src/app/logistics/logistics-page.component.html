@@ -22,7 +22,7 @@
             <td>{{ row.recibidaAcopio | number:'1.0-3' }}</td><td>{{ row.disponibleAcopio | number:'1.0-3' }}</td><td>{{ row.trasladada | number:'1.0-3' }}</td>
             <td>{{ row.enTransito | number:'1.0-3' }}</td><td>{{ row.recibidaDistribucion | number:'1.0-3' }}</td><td>{{ row.disponibleDistribucion | number:'1.0-3' }}</td>
             <td>{{ row.diferencia | number:'1.0-3' }}</td><td>{{ row.reservaHistoricaSinDistribucion | number:'1.0-3' }}</td>
-            <td><button type="button" [disabled]="saving || !!pending || !row.centroAcopioId || row.disponibleAcopio <= 0" (click)="selectSource(row)">Trasladar</button></td></tr>
+            <td><button class="primary-button" type="button" [disabled]="saving || !!pending || !row.centroAcopioId || row.disponibleAcopio <= 0" (click)="selectSource(row)">Trasladar</button></td></tr>
           <tr><td colspan="11">Saldo bruto acopio: {{ row.saldoBrutoAcopio | number:'1.0-3' }} · Saldo bruto distribución: {{ row.saldoBrutoDistribucion | number:'1.0-3' }}
             @if ((row.saldoBrutoAcopio ?? 0) < 0) { <p class="alert" role="alert">Conciliar saldo negativo de {{ row.recurso }} / {{ row.unidad }} en {{ row.centroAcopio || 'centro de acopio no identificado' }}: {{ row.saldoBrutoAcopio | number:'1.0-3' }}</p> }
             @if ((row.saldoBrutoDistribucion ?? 0) < 0) { <p class="alert" role="alert">Conciliar saldo negativo de {{ row.recurso }} / {{ row.unidad }} en {{ row.centroDistribucion || 'centro de distribución no identificado' }}: {{ row.saldoBrutoDistribucion | number:'1.0-3' }}</p> }
@@ -52,8 +52,8 @@
                 <p>Enviada: {{ resolution.cantidadEnviada }} · Recibida: {{ resolution.cantidadRecibida }} · Diferencia: {{ resolution.diferencia }} {{ row.unidad }}</p>
               } @else { <p>Resolución documental: pendiente</p> }
             }
-          </td><td>@if (row.estado === 'EN_TRANSITO') { <button [disabled]="saving || !!pending" (click)="selectTransfer(row)">Confirmar recepción</button> }
-            @if (row.estado === 'RECIBIDO_CON_DIFERENCIA' && !resolutionFor(row)) { <button [disabled]="saving || !!pending" (click)="selectResolution(row)">Documentar resolución</button> }</td></tr>
+          </td><td>@if (row.estado === 'EN_TRANSITO') { <button class="positive-button" [disabled]="saving || !!pending" (click)="selectTransfer(row)">Confirmar recepción</button> }
+            @if (row.estado === 'RECIBIDO_CON_DIFERENCIA' && !resolutionFor(row)) { <button class="warning-button" [disabled]="saving || !!pending" (click)="selectResolution(row)">Documentar resolución</button> }</td></tr>
       } @empty { <tr><td colspan="10">No hay traslados en esta página.</td></tr> }</tbody></table></div>
       <nav aria-label="Páginas de traslados"><button [disabled]="historyPage === 0" (click)="historyPage = historyPage - 1; load()">Anterior</button><span>Página {{ historyPage + 1 }}</span><button [disabled]="transfers.length < 20" (click)="historyPage = historyPage + 1; load()">Siguiente</button></nav>
     </section>

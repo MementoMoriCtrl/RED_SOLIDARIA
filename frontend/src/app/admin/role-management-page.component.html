@@ -61,7 +61,7 @@
   }
 
   <section class="panel table-panel" aria-labelledby="permissions-title"><div class="table-heading"><div><p class="eyebrow">CATÁLOGO</p><h2 id="permissions-title">Permisos disponibles</h2></div>
-    <button class="secondary-button" type="button" (click)="permissionFormOpen = true; formError = null" [disabled]="loading || saving">Crear permiso</button></div>
+    <button class="primary-button" type="button" (click)="permissionFormOpen = true; formError = null" [disabled]="loading || saving">Crear permiso</button></div>
     @if (permissionFormOpen) { <form class="user-form permission-form" [formGroup]="permissionForm" (ngSubmit)="createPermission()" novalidate>
       <label>Código<input formControlName="codigo" maxlength="80" required></label><label>Descripción<input formControlName="descripcion" maxlength="255"></label>
       @if (formError) { <div class="alert full" role="alert">{{ formError }}</div> }

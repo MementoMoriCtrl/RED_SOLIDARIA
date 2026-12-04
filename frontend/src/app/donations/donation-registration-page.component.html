@@ -57,7 +57,7 @@
                   <label>Recurso {{ index + 1 }} *<select [name]="'resource' + index" [(ngModel)]="line.recursoId" required><option [ngValue]="null">Selecciona recurso</option>
                     @for (item of resources; track item.id) { <option [ngValue]="item.id">{{ item.nombre }} / {{ item.unidadMedida.codigo }}</option> }</select></label>
                   <label>Cantidad declarada preliminar *<input [name]="'quantity' + index" type="number" [(ngModel)]="line.cantidad" min="0.001" max="99999999999.999" step="0.001" required /><span class="donation-help">Hasta 3 decimales.</span></label>
-                  <button class="donation-remove" type="button" [attr.aria-label]="'Quitar recurso ' + (index + 1)" [disabled]="lines.length === 1" (click)="lines.splice(index, 1)">Quitar recurso</button>
+                  <button class="donation-remove destructive-button" type="button" [attr.aria-label]="'Quitar recurso ' + (index + 1)" [disabled]="lines.length === 1" (click)="lines.splice(index, 1)">Quitar recurso</button>
                 </div>
               }
               @if (resources.length === 0) { <p class="donation-empty">No hay recursos activos. Solicita su registro al administrador.</p> }
@@ -72,7 +72,7 @@
         </form>
         @if (created) {
           <div class="donation-message donation-success"><p>Código de trazabilidad: <strong>{{ created.codigoTrazabilidad }}</strong></p><div class="donation-confirmation-actions"><a routerLink="/trazabilidad">Consultar trazabilidad</a>
-            <button type="button" (click)="newDonation()">Registrar otra donación</button></div></div>
+            <button class="primary-button" type="button" (click)="newDonation()">Registrar otra donación</button></div></div>
         }
       </section>
     }

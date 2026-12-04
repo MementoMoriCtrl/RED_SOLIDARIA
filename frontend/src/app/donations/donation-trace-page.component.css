@@ -16,25 +16,10 @@
   box-shadow: var(--focus-ring);
 }
 .search-card button {
-  display: inline-flex;
   min-width: 132px;
   min-height: 46px;
-  align-items: center;
-  justify-content: center;
   gap: .55rem;
-  padding: .65rem 1rem;
-  border: 0;
-  border-radius: 8px;
-  background: var(--blue);
-  color: #fff;
-  cursor: pointer;
-  font-size: .86rem;
-  font-weight: 700;
-  transition: background-color .15s ease, transform .15s ease;
 }
-.search-card button:hover:not(:disabled) { background: var(--blue-hover); }
-.search-card button:active:not(:disabled) { transform: translateY(1px); }
-.search-card button:disabled { cursor: not-allowed; opacity: .65; }
 .field-help,
 .secondary-value { display: block; margin: .45rem 0 0; color: var(--muted); font-size: .75rem; line-height: 1.5; }
 .results { display: grid; gap: 1rem; margin-top: 1rem; }

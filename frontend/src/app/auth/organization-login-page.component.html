@@ -25,7 +25,7 @@
 
       @if (authState() === 'pending') {
         <div class="auth-status auth-pending" role="status">Validando credenciales con el backend…</div>
-        <button type="button" class="secondary-button logout-button" (click)="cerrarSesion()">Cerrar sesión y limpiar credenciales</button>
+        <button type="button" class="destructive-button logout-button" (click)="cerrarSesion()">Cerrar sesión y limpiar credenciales</button>
       } @else if (authState() === 'authenticated') {
         @if (hasAdmin()) {
           <div class="auth-status" role="status">Acceso global validado. Abriendo el panel...</div>
@@ -34,10 +34,10 @@
         } @else {
           <div class="alert" role="alert">Las credenciales son válidas, pero tu cuenta no tiene una asignación activa para acceder a operaciones.</div>
         }
-        <button type="button" class="secondary-button logout-button" (click)="cerrarSesion()">Cerrar sesión</button>
+        <button type="button" class="destructive-button logout-button" (click)="cerrarSesion()">Cerrar sesión</button>
       } @else if (authState() === 'forbidden') {
         <div class="alert" role="alert">El usuario autenticado no tiene permisos suficientes para la operación solicitada.</div>
-        <button type="button" class="secondary-button logout-button" (click)="cerrarSesion()">Cerrar sesión y limpiar credenciales</button>
+        <button type="button" class="destructive-button logout-button" (click)="cerrarSesion()">Cerrar sesión y limpiar credenciales</button>
       }
 
       @if (authState() === 'invalid') {

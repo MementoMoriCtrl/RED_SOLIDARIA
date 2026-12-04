@@ -131,8 +131,8 @@
         @if (entry.decision) { <p>{{ entry.decision }} · responsable {{ entry.decisorId }} · {{ entry.fechaDecision | date:'dd/MM/yyyy HH:mm' }} · {{ entry.observacionesDecision }}</p> }
         @if (hasSurplus(entry)) {
           <label>Justificación de autorización<input maxlength="2000" [disabled]="savingReceipt || !!pendingDecision" [value]="decisionNotes[entry.operacionId] || ''" (input)="decisionNotes[entry.operacionId] = $any($event.target).value"></label>
-          <button type="button" [disabled]="savingReceipt || !!pendingDecision" (click)="decide(entry,true)">Aprobar excedente</button>
-          <button type="button" [disabled]="savingReceipt || !!pendingDecision" (click)="decide(entry,false)">Rechazar excedente</button>
+          <button class="positive-button" type="button" [disabled]="savingReceipt || !!pendingDecision" (click)="decide(entry,true)">Aprobar excedente</button>
+          <button class="destructive-button" type="button" [disabled]="savingReceipt || !!pendingDecision" (click)="decide(entry,false)">Rechazar excedente</button>
         }
       </li> }</ul>
       <button type="button" [disabled]="receiptPage === 0 || loadingHistory" (click)="loadReceiptHistory(receiptPage - 1)">Anterior</button>

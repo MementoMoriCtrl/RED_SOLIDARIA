@@ -30,9 +30,9 @@
             <tr><td>{{ need.recursoNombre }} / {{ need.unidad }}</td><td>{{ need.prioridad }}</td><td><span class="status-chip" [class.status--amber]="need.estado === 'PENDIENTE'" [class.status--green]="need.estado === 'CERRADA'" [class.status--red]="need.estado === 'CANCELADA'">{{ need.estado === 'CERRADA' ? 'COMPLETADA' : need.estado }}</span></td>
               <td>{{ need.requerida | number:'1.0-3' }}</td><td>{{ need.asignada | number:'1.0-3' }}</td><td>{{ need.entregada | number:'1.0-3' }}</td>
               <td>{{ need.pendienteAsignar | number:'1.0-3' }}</td><td>{{ need.pendienteEntregar | number:'1.0-3' }}</td>
-              <td><button type="button" [disabled]="saving || loadingSources || need.estado !== 'PENDIENTE'" (click)="edit(need)">Editar</button> <button type="button" [disabled]="saving || loadingSources || need.estado !== 'PENDIENTE'" (click)="select(need)">Asignar / entregar</button>
-                <button type="button" [disabled]="saving || loadingSources || need.estado !== 'PENDIENTE'" (click)="beginTransition(need, 'cerrar')">Cerrar</button>
-                <button type="button" [disabled]="saving || loadingSources || need.estado !== 'PENDIENTE'" (click)="beginTransition(need, 'cancelar')">Cancelar necesidad</button></td></tr>
+              <td><button type="button" [disabled]="saving || loadingSources || need.estado !== 'PENDIENTE'" (click)="edit(need)">Editar</button> <button class="primary-button" type="button" [disabled]="saving || loadingSources || need.estado !== 'PENDIENTE'" (click)="select(need)">Asignar / entregar</button>
+                <button class="positive-button" type="button" [disabled]="saving || loadingSources || need.estado !== 'PENDIENTE'" (click)="beginTransition(need, 'cerrar')">Cerrar</button>
+                <button class="destructive-button" type="button" [disabled]="saving || loadingSources || need.estado !== 'PENDIENTE'" (click)="beginTransition(need, 'cancelar')">Cancelar necesidad</button></td></tr>
           }</tbody></table></div>
       }
       <nav aria-label="Paginación de necesidades"><button type="button" [disabled]="needs.page === 0 || saving || loadingSources" (click)="load(needs.page - 1)">Anterior</button>

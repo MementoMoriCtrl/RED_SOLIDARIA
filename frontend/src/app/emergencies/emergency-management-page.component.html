@@ -16,7 +16,7 @@
     <label>Inicio hasta <input type="date" name="filterTo" [(ngModel)]="filterTo" /></label>
     <button class="primary-button" type="submit" [disabled]="loading">{{ loading ? 'Buscando…' : 'Buscar' }}</button>
     <button class="secondary-button" type="button" [disabled]="loading || exporting" (click)="exportPdf()">{{ exporting ? 'Preparando PDF…' : 'Exportar PDF' }}</button>
-    @if (isMaster) { <button class="secondary-button" type="button" [disabled]="saving || loadingDetail" (click)="newEmergency()">Nueva emergencia</button> }
+    @if (isMaster) { <button class="primary-button" type="button" [disabled]="saving || loadingDetail" (click)="newEmergency()">Nueva emergencia</button> }
   </form>
 
   @if (error) { <div class="alert" role="alert">{{ error }}</div> }
@@ -99,7 +99,7 @@
                 </select>
               </label>
               <div class="form-actions"><button class="primary-button" type="submit" [disabled]="saving || !managerUserId">{{ saving ? 'Guardando…' : 'Asignar o reasignar' }}</button>
-                @if (selected.encargado?.usuarioId) { <button class="secondary-button" type="button" (click)="revokeManager()" [disabled]="saving">Retirar encargado</button> }</div>
+                @if (selected.encargado?.usuarioId) { <button class="destructive-button" type="button" (click)="revokeManager()" [disabled]="saving">Retirar encargado</button> }</div>
             </form> }
           </section>
         }
