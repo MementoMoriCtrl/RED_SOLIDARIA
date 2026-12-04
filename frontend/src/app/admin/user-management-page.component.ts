@@ -27,6 +27,7 @@ export class UserManagementPageComponent implements OnInit {
   selected: AdministrativeUser | null = null;
   editTarget: AdministrativeUser | null = null;
   mode: 'create' | 'edit' | null = null;
+  passwordVisible = false;
   pending: { user: AdministrativeUser; kind: 'estado' | 'rol'; value: string } | null = null;
 
   readonly form = this.fb.nonNullable.group({
@@ -58,16 +59,19 @@ export class UserManagementPageComponent implements OnInit {
       error: (e: HttpErrorResponse) => { this.error = this.message(e); } });
   }
   create(): void {
+    this.passwordVisible = false;
     this.mode = 'create'; this.editTarget = null; this.formError = null; this.success = null;
     this.form.reset({ nombre: '', apellido: '', correo: '', password: '', rolId: 0, estado: 'ACTIVO' });
   }
   edit(user: AdministrativeUser): void {
     if (!this.canManage(user) || this.saving) return;
+    this.passwordVisible = false;
     this.mode = 'edit'; this.editTarget = user; this.formError = null; this.success = null;
     this.form.reset({ nombre: user.nombre, apellido: user.apellido, correo: user.correo,
       password: '', rolId: user.rolId, estado: user.estado });
   }
-  cancelForm(): void { if (!this.saving) { this.mode = null; this.form.reset(); this.formError = null; } }
+  togglePasswordVisibility(): void { this.passwordVisible = !this.passwordVisible; }
+  cancelForm(): void { if (!this.saving) { this.mode = null; this.passwordVisible = false; this.form.reset(); this.formError = null; } }
   save(): void {
     if (!this.mode || this.saving || (this.mode === 'edit' && (!this.editTarget || !this.canManage(this.editTarget)))) return;
     this.form.markAllAsTouched();
@@ -86,7 +90,7 @@ export class UserManagementPageComponent implements OnInit {
       : this.api.updateUser(this.editTarget!.id, personal);
     this.saving = true; this.formError = null; this.success = null;
     operation.pipe(finalize(() => { this.saving = false; this.cd.markForCheck(); })).subscribe({
-      next: saved => { this.upsert(saved); this.mode = null; this.form.reset(); this.success = mode === 'create' ? 'Usuario creado correctamente.' : 'Usuario actualizado correctamente.'; },
+      next: saved => { this.upsert(saved); this.mode = null; this.passwordVisible = false; this.form.reset(); this.success = mode === 'create' ? 'Usuario creado correctamente.' : 'Usuario actualizado correctamente.'; },
       error: (e: HttpErrorResponse) => { this.formError = this.message(e); },
     });
   }

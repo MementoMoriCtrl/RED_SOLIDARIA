@@ -6,6 +6,7 @@ import { CsrfService } from './csrf.service';
 export type SessionAuthState = 'loading' | 'signed-out' | 'pending' | 'authenticated' | 'invalid' | 'forbidden' | 'csrf-error' | 'error' | 'server-error';
 export interface AuthenticatedProfile {
   nombre: string; apellido: string; correo: string; rolCodigo: string; rolNombre: string; permisos: string[];
+  emergenciaAsignadaId?: number | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -60,6 +61,12 @@ export class SessionAuthService {
   }
   markAuthenticated(profile: AuthenticatedProfile): void { this.currentProfile.set(profile); this.currentState.set('authenticated'); }
   hasPermission(permission: string): boolean { return this.currentProfile()?.permisos.includes(permission) ?? false; }
+  hasOperationalEmergencyAccess(): boolean {
+    const profile = this.currentProfile();
+    return profile?.rolCodigo === 'ENCARGADO_EMERGENCIA'
+      && profile.permisos.includes('EMERGENCIA_GESTIONAR')
+      && Number.isSafeInteger(profile.emergenciaAsignadaId) && Number(profile.emergenciaAsignadaId) > 0;
+  }
   markForbidden(): void { this.currentState.set('forbidden'); }
   rejectCredentials(): void { this.clear(); }
   clear(): void { this.currentProfile.set(null); this.currentState.set('signed-out'); }

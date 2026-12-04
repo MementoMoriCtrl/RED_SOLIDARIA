@@ -33,6 +33,16 @@ public interface DonationRepository extends JpaRepository<Donation, Long> {
 
     @EntityGraph(attributePaths = {"donante", "emergencia", "centroAcopio"})
     @Query("""
+            select d from Donation d where d.emergencia.id = :emergencyId
+              and (:codigo is null or lower(d.codigoTrazabilidad) like lower(concat('%', :codigo, '%')))
+              and (:estado is null or upper(d.estado) = upper(:estado))
+            order by d.fechaRegistro desc, d.id desc
+            """)
+    List<Donation> findAdministrativeListForEmergency(@Param("emergencyId") Long emergencyId,
+            @Param("codigo") String codigo, @Param("estado") String estado);
+
+    @EntityGraph(attributePaths = {"donante", "emergencia", "centroAcopio"})
+    @Query("""
             select d from Donation d
             where (:codigo is null or lower(d.codigoTrazabilidad) like lower(concat('%', :codigo, '%')))
               and (:estado is null or upper(d.estado) = upper(:estado))
@@ -41,6 +51,19 @@ public interface DonationRepository extends JpaRepository<Donation, Long> {
             order by d.fechaRegistro desc, d.id desc
             """)
     List<Donation> findAdministrativeListByDate(@Param("codigo") String codigo, @Param("estado") String estado,
+            @Param("desde") java.time.LocalDateTime desde, @Param("hasta") java.time.LocalDateTime hasta);
+
+    @EntityGraph(attributePaths = {"donante", "emergencia", "centroAcopio"})
+    @Query("""
+            select d from Donation d where d.emergencia.id = :emergencyId
+              and (:codigo is null or lower(d.codigoTrazabilidad) like lower(concat('%', :codigo, '%')))
+              and (:estado is null or upper(d.estado) = upper(:estado))
+              and (:desde is null or d.fechaRegistro >= :desde)
+              and (:hasta is null or d.fechaRegistro < :hasta)
+            order by d.fechaRegistro desc, d.id desc
+            """)
+    List<Donation> findAdministrativeListForEmergencyByDate(@Param("emergencyId") Long emergencyId,
+            @Param("codigo") String codigo, @Param("estado") String estado,
             @Param("desde") java.time.LocalDateTime desde, @Param("hasta") java.time.LocalDateTime hasta);
 
     @EntityGraph(attributePaths = {

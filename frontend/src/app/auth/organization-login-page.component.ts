@@ -10,7 +10,8 @@ export class OrganizationLoginPageComponent {
   private readonly auth = inject(SessionAuthService);
   private readonly router = inject(Router);
   readonly authState = this.auth.state;
-  hasAdmin(): boolean { return this.auth.hasPermission('ACCESO_ADMINISTRAR'); }
+  hasAdmin(): boolean { return this.auth.hasPermission('ADMIN_MAESTRO'); }
+  hasOperationalAccess(): boolean { return this.auth.hasOperationalEmergencyAccess(); }
   correo = '';
   contrasena = '';
   error: string | null = null;
@@ -21,7 +22,10 @@ export class OrganizationLoginPageComponent {
     this.contrasena = '';
     this.error = null;
     this.auth.login(this.correo, password).subscribe({
-      next: () => { if (this.hasAdmin()) void this.router.navigateByUrl('/admin'); },
+      next: () => {
+        if (this.hasAdmin()) void this.router.navigateByUrl('/admin');
+        else if (this.hasOperationalAccess()) void this.router.navigateByUrl('/admin/emergencias');
+      },
       error: () => {},
     });
   }

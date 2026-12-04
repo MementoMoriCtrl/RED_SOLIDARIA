@@ -85,6 +85,22 @@ public class DashboardQueryService {
             new Inventory(invCollection,invDistribution,allocations),new Transfers(transfersTotal,get(t,"EN_TRANSITO"),get(t,"RECIBIDO")+get(t,"RECIBIDO_CON_DIFERENCIA"),transfersByResource),
             new Deliveries(scalar("SELECT COUNT(DISTINCT id_entrega) FROM detalle_entrega"),scalar("SELECT COUNT(DISTINCT id_entrega) FROM detalle_entrega WHERE cantidad_asignada>0"),deliv,assigned,delivered,populationDonations,deliveredQuantities));
     }
+
+    /** Managers receive only global aggregate totals; all identifying breakdowns stay master-only. */
+    @Transactional(readOnly = true)
+    public DashboardResponse readForActor(boolean master) {
+        DashboardResponse full = read();
+        if (master) return full;
+        return new DashboardResponse(full.general(), full.emergencies(),
+                new Zones(full.zones().total(), List.of()),
+                new Needs(full.needs().total(), full.needs().pending(), full.needs().completed(),
+                        full.needs().cancelled(), List.of(), List.of(), List.of()),
+                full.donations(), new Inventory(List.of(), List.of(), List.of()),
+                new Transfers(full.transfers().total(), full.transfers().inTransit(), full.transfers().received(), List.of()),
+                new Deliveries(full.deliveries().operations(), full.deliveries().operationsWithAssignment(),
+                        full.deliveries().operationsWithDelivery(), full.deliveries().assigned(), full.deliveries().delivered(),
+                        full.deliveries().donationsWithPopulationEvent(), List.of()));
+    }
     private Map<String,Long> counts(String sql) { return jdbc.sql(sql).query((rs,i)->Map.entry(rs.getString(1),rs.getLong(2))).list().stream().collect(java.util.stream.Collectors.toMap(Map.Entry::getKey,Map.Entry::getValue)); }
     private List<Quantity> quantities(String sql) { return jdbc.sql(sql).query((rs,i)->new Quantity(rs.getString("resource"),rs.getString("unit"),rs.getBigDecimal("quantity"))).list(); }
     private long scalar(String sql) { Long value=jdbc.sql(sql).query(Long.class).single(); return value==null?0:value; }

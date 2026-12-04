@@ -28,9 +28,11 @@
         <button type="button" class="secondary-button logout-button" (click)="cerrarSesion()">Cerrar sesión y limpiar credenciales</button>
       } @else if (authState() === 'authenticated') {
         @if (hasAdmin()) {
-          <div class="auth-status" role="status">Acceso administrativo validado. Abriendo el panel...</div>
+          <div class="auth-status" role="status">Acceso global validado. Abriendo el panel...</div>
+        } @else if (hasOperationalAccess()) {
+          <div class="auth-status" role="status">Acceso operativo validado para tu emergencia asignada. Abriendo operaciones...</div>
         } @else {
-          <div class="alert" role="alert">Las credenciales son válidas, pero tu cuenta no tiene permiso de acceso administrativo.</div>
+          <div class="alert" role="alert">Las credenciales son válidas, pero tu cuenta no tiene una asignación activa para acceder a operaciones.</div>
         }
         <button type="button" class="secondary-button logout-button" (click)="cerrarSesion()">Cerrar sesión</button>
       } @else if (authState() === 'forbidden') {

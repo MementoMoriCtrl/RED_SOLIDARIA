@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sessionInterceptor } from '../auth/session.interceptor';
 import { routes } from '../app.routes';
 import { EmergencyManagementPageComponent } from './emergency-management-page.component';
+import { SessionAuthService } from '../auth/session-auth.service';
 
 const page = { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0, last: true };
 @Component({ selector: 'app-emergency-balance', standalone: true, template: '' })
@@ -28,6 +29,8 @@ describe('EmergencyManagementPageComponent', () => {
     }).overrideComponent(EmergencyManagementPageComponent, {
       remove: { imports: [EmergencyBalanceComponent] }, add: { imports: [BalanceStub] },
     }).compileComponents();
+    TestBed.inject(SessionAuthService).markAuthenticated({ nombre: 'Maestro', apellido: 'Prueba', correo: 'master@test',
+      rolCodigo: 'ADMINISTRADOR', rolNombre: 'Administrador', permisos: ['ADMIN_MAESTRO', 'ACCESO_ADMINISTRAR', 'DONACION_REGISTRAR'] });
     fixture = TestBed.createComponent(EmergencyManagementPageComponent);
     http = TestBed.inject(HttpTestingController);
     TestBed.inject(CsrfService).get().subscribe();
@@ -42,6 +45,22 @@ describe('EmergencyManagementPageComponent', () => {
     await fixture.whenStable();
     expect(fixture.componentInstance.loading).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('No hay emergencias que coincidan');
+  });
+
+  it('loads and displays the assignment history for the master', async () => {
+    http.expectOne('/api/admin/emergencias?page=0&size=20').flush(page);
+    const component = fixture.componentInstance;
+    component.editEmergency(detail);
+    http.expectOne('/api/admin/emergencias/4').flush(detail);
+    component.toggleAssignmentHistory();
+    const request = http.expectOne('/api/admin/emergencias/4/encargado/historial');
+    expect(request.request.method).toBe('GET');
+    request.flush([{ asignacionId: 21, emergenciaId: 4, usuarioId: 8, nombre: 'Ana', apellido: 'Prueba',
+      correo: 'ana@example.test', estado: 'SUSPENDIDA', creadaEn: '2026-06-02T10:00:00',
+      actualizadaEn: '2026-06-03T11:00:00' }]);
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('SUSPENDIDA');
+    expect(fixture.nativeElement.textContent).toContain('ana@example.test');
   });
 
   it('applies start-date filters and rejects a reversed range', async () => {

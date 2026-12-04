@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 import pe.redsolidaria.modules.resources.application.ResourceManagementService;
 
 @RestController
@@ -16,5 +17,6 @@ public class MeasurementUnitController {
     public MeasurementUnitController(ResourceManagementService service) { this.service = service; }
 
     @GetMapping
+    @PreAuthorize("@emergencyAuthorization.canReadResources(authentication)")
     public List<MeasurementUnitResponse> measurementUnits() { return service.measurementUnits(); }
 }

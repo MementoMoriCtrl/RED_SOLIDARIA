@@ -24,6 +24,8 @@ public class TransferResolutionService {
     }
     @Transactional(readOnly=true)
     public java.util.List<ResolutionDtos.Resolution> history(int page) { return logistics.resolutions(page); }
+    @Transactional(readOnly=true)
+    public java.util.List<ResolutionDtos.Resolution> history(int page, Long emergencyId) { return logistics.resolutions(page, emergencyId); }
     @Transactional
     public ResolutionDtos.Resolution resolve(String id, ResolutionDtos.Request request, String email) {
         // Lock the transfer itself before checking its state and its unique final resolution.

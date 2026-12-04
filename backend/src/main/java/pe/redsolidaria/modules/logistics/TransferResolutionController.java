@@ -8,11 +8,19 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/admin/logistica")
-@PreAuthorize("hasAuthority('ACCESO_ADMINISTRAR')")
 public class TransferResolutionController {
     private final TransferResolutionService service;
-    public TransferResolutionController(TransferResolutionService service) { this.service=service; }
-    @GetMapping("/resoluciones") public java.util.List<ResolutionDtos.Resolution> history(@RequestParam(defaultValue="0") @Min(0) int page) { return service.history(page); }
-    @PostMapping("/traslados/{id}/resolucion") public ResolutionDtos.Resolution resolve(@PathVariable String id,
+    private final pe.redsolidaria.config.EmergencyAuthorization authorization;
+    public TransferResolutionController(TransferResolutionService service, pe.redsolidaria.config.EmergencyAuthorization authorization) {
+        this.service=service; this.authorization=authorization;
+    }
+    @GetMapping("/resoluciones")
+    @PreAuthorize("@emergencyAuthorization.canManageInventory(authentication)")
+    public java.util.List<ResolutionDtos.Resolution> history(@RequestParam(defaultValue="0") @Min(0) int page, Authentication actor) {
+        return service.history(page, authorization.isMaster(actor) ? null : authorization.assignedEmergency(actor));
+    }
+    @PostMapping("/traslados/{id}/resolucion")
+    @PreAuthorize("@emergencyAuthorization.canOperateTransfer(authentication, #id)")
+    public ResolutionDtos.Resolution resolve(@PathVariable String id,
             @Valid @RequestBody ResolutionDtos.Request request, Authentication actor) { return service.resolve(id,request,actor.getName()); }
 }

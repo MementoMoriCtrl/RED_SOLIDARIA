@@ -15,7 +15,7 @@
     <label>Inicio desde <input type="date" name="filterFrom" [(ngModel)]="filterFrom" /></label>
     <label>Inicio hasta <input type="date" name="filterTo" [(ngModel)]="filterTo" /></label>
     <button class="primary-button" type="submit" [disabled]="loading">{{ loading ? 'Buscando…' : 'Buscar' }}</button>
-    <button class="secondary-button" type="button" [disabled]="saving || loadingDetail" (click)="newEmergency()">Nueva emergencia</button>
+    @if (isMaster) { <button class="secondary-button" type="button" [disabled]="saving || loadingDetail" (click)="newEmergency()">Nueva emergencia</button> }
   </form>
 
   @if (error) { <div class="alert" role="alert">{{ error }}</div> }
@@ -27,13 +27,14 @@
   } @else if (!error) {
     <section class="panel table-wrap" aria-label="Emergencias registradas">
       <table>
-        <thead><tr><th>Emergencia</th><th>Tipo</th><th>Inicio</th><th>Fin</th><th>Estado</th><th></th></tr></thead>
+        <thead><tr><th>Emergencia</th><th>Tipo</th><th>Inicio</th><th>Fin</th><th>Estado</th><th>Encargado</th><th></th></tr></thead>
         <tbody>@for (item of emergencies; track item.id) {
           <tr>
             <td><strong>{{ item.nombre }}</strong></td><td>{{ item.tipo }}</td>
             <td>{{ item.fechaInicio | date:'dd/MM/yyyy' }}</td>
             <td>{{ item.fechaFin ? (item.fechaFin | date:'dd/MM/yyyy') : '—' }}</td>
             <td><span class="status-chip" [class.status--blue]="item.estado === 'Activa' || item.estado === 'ACTIVA'" [class.status--amber]="item.estado === 'En evaluación'" [class.status--green]="item.estado === 'Completada' || item.estado === 'CERRADA'">{{ item.estado }}</span></td>
+            <td>{{ item.encargadoNombre || 'Sin asignar' }}</td>
             <td><button class="text-button" type="button" [disabled]="saving || loadingDetail" (click)="editEmergency(item)">Administrar</button></td>
           </tr>
         }</tbody>
@@ -53,7 +54,7 @@
     <section class="panel emergency-form-panel" aria-labelledby="form-title">
       <div class="panel-heading"><div><p class="eyebrow">FICHA</p><h2 id="form-title">{{ editingId === null ? 'Registrar emergencia' : 'Editar emergencia' }}</h2></div>
         <button class="text-button" type="button" [disabled]="saving || loadingDetail" (click)="closeForm()">Cerrar</button></div>
-      <form class="emergency-form" (ngSubmit)="saveEmergency()">
+      @if (isMaster) { <form class="emergency-form" (ngSubmit)="saveEmergency()">
         <label>Nombre<input name="name" [(ngModel)]="name" maxlength="150" required /></label>
         <label>Tipo<select name="type" [(ngModel)]="type" required><option value="">Selecciona un tipo</option>@for (option of emergencyTypes; track option) { <option [value]="option">{{ option }}</option> }<option value="__other__">Otro</option></select></label>
         @if (type === '__other__') { <label>Especifica el tipo<input name="customType" [(ngModel)]="customType" maxlength="100" required /></label> }
@@ -64,8 +65,42 @@
         }
         <label class="wide">Descripción<textarea name="description" [(ngModel)]="description" rows="3"></textarea></label>
         <div class="form-actions wide"><button class="primary-button" type="submit" [disabled]="saving">{{ saving ? 'Guardando…' : 'Guardar emergencia' }}</button></div>
-      </form>
+      </form> }
       @if (editingId !== null && selected) {
+        @if (isMaster) {
+          <section class="related-panel" aria-labelledby="manager-title">
+            <div class="panel-heading"><div><p class="eyebrow">ASIGNACIÓN</p><h3 id="manager-title">Encargado de emergencia</h3></div></div>
+            @if (selected.encargado?.usuarioId) { <p class="muted">Actual: {{ selected.encargado?.nombre }} {{ selected.encargado?.apellido }} · {{ selected.encargado?.correo }}</p> }
+            @else { <p class="muted">Esta emergencia no tiene un encargado asignado.</p> }
+            <button class="text-button" type="button" (click)="toggleAssignmentHistory()" [disabled]="loadingAssignmentHistory">
+              {{ loadingAssignmentHistory ? 'Cargando historial…' : (assignmentHistoryOpen ? 'Ocultar historial' : 'Consultar historial') }}
+            </button>
+            @if (assignmentHistoryOpen) {
+              @if (assignmentHistory.length === 0) { <p class="muted">No hay asignaciones históricas.</p> }
+              @else { <div class="table-wrap"><table aria-label="Historial de encargados">
+                <thead><tr><th>Encargado</th><th>Estado de asignación</th><th>Asignada</th><th>Último cambio</th></tr></thead>
+                <tbody>@for (assignment of assignmentHistory; track assignment.asignacionId) {
+                  <tr><td>{{ assignment.nombre }} {{ assignment.apellido }} · {{ assignment.correo }}</td>
+                    <td><span class="status-chip" [class.status--green]="assignment.estado === 'ACTIVA'"
+                      [class.status--amber]="assignment.estado === 'SUSPENDIDA'">{{ assignment.estado }}</span></td>
+                    <td>{{ assignment.creadaEn ? (assignment.creadaEn | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+                    <td>{{ assignment.actualizadaEn ? (assignment.actualizadaEn | date:'dd/MM/yyyy HH:mm') : '—' }}</td></tr>
+                }</tbody>
+              </table></div> }
+            }
+            @if (!assignmentOpen) { <button class="secondary-button" type="button" (click)="openAssignment()">Cambiar encargado</button> }
+            @if (assignmentOpen) { <form class="emergency-form" (ngSubmit)="saveManager()">
+              <label>Usuario encargado
+                <select name="managerUserId" [(ngModel)]="managerUserId" required>
+                  <option [ngValue]="null">Selecciona un usuario activo con rol Encargado de emergencia</option>
+                  @for (user of managerUsers; track user.id) { <option [ngValue]="user.id">{{ user.nombre }} {{ user.apellido }} · {{ user.correo }}{{ user.emergenciaAsignadaId && user.emergenciaAsignadaId !== selected.id ? ' · reasignar desde emergencia #' + user.emergenciaAsignadaId : '' }}</option> }
+                </select>
+              </label>
+              <div class="form-actions"><button class="primary-button" type="submit" [disabled]="saving || !managerUserId">{{ saving ? 'Guardando…' : 'Asignar o reasignar' }}</button>
+                @if (selected.encargado?.usuarioId) { <button class="secondary-button" type="button" (click)="revokeManager()" [disabled]="saving">Retirar encargado</button> }</div>
+            </form> }
+          </section>
+        }
         <section class="related-panel" aria-labelledby="zones-title">
           <div class="panel-heading"><div><p class="eyebrow">UBICACIONES</p><h3 id="zones-title">Zonas afectadas</h3></div></div>
           @if (selected.zonas.length === 0) { <p class="muted">Todavía no hay zonas asociadas.</p> }
@@ -82,11 +117,11 @@
               @if (zoneId !== null) { <button class="secondary-button" type="button" (click)="zoneId = null; zoneName = ''; zoneLocation = ''; zoneDescription = ''">Cancelar edición</button> }</div>
           </form>
         </section>
-        <section class="related-panel state-form" aria-labelledby="state-title">
+        @if (isMaster) { <section class="related-panel state-form" aria-labelledby="state-title">
           <div><p class="eyebrow">SEGUIMIENTO</p><h3 id="state-title">Cambiar estado</h3><p class="muted">Selecciona el estado de la emergencia.</p></div>
           <form (ngSubmit)="saveState()"><label>Estado<select name="nextState" [(ngModel)]="nextState" required><option value="">Selecciona un estado</option>@for (option of stateOptions; track option) { <option [value]="option">{{ option }}</option> }@if (selected.estado && !stateOptions.includes(selected.estado)) { <option [value]="selected.estado">{{ selected.estado }}</option> }</select></label>
             <button class="primary-button" type="submit" [disabled]="saving">{{ saving ? 'Guardando…' : 'Actualizar estado' }}</button></form>
-        </section>
+        </section> }
       }
     </section>
   }

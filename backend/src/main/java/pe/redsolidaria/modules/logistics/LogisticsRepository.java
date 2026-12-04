@@ -35,6 +35,7 @@ public class LogisticsRepository {
         FROM traslado_recurso t JOIN centro_acopio a ON a.id_centro_acopio=t.id_centro_acopio
         JOIN centro_distribucion c ON c.id_centro_distribucion=t.id_centro_distribucion
         JOIN detalle_donacion l ON l.id_detalle_donacion=t.id_detalle_donacion
+        JOIN donacion d ON d.id_donacion=l.id_donacion
         JOIN recurso r ON r.id_recurso=l.id_recurso JOIN unidad_medida u ON u.id_unidad_medida=t.id_unidad_medida
         """;
     public Optional<Transfer> transfer(String id) {
@@ -58,17 +59,25 @@ public class LogisticsRepository {
             .param("difference",resolution.diferencia()).update();
     }
     public List<ResolutionDtos.Resolution> resolutions(int page) {
+        return resolutions(page, null);
+    }
+    public List<ResolutionDtos.Resolution> resolutions(int page, Long emergencyId) {
         return jdbc.sql("""
             SELECT r.operacion_id operacionId,r.traslado_id trasladoId,r.id_usuario actorId,r.fecha_resolucion fecha,
               r.tipo,r.motivo,r.evidencia,r.cantidad_enviada cantidadEnviada,r.cantidad_recibida cantidadRecibida,r.diferencia
-            FROM resolucion_traslado r JOIN (
-              SELECT operacion_id FROM traslado_recurso ORDER BY fecha_salida DESC,operacion_id LIMIT 20 OFFSET :offset
-            ) t ON t.operacion_id=r.traslado_id
-            """).param("offset",page * 20L).query(ResolutionDtos.Resolution.class).list();
+            FROM resolucion_traslado r JOIN traslado_recurso tr ON tr.operacion_id=r.traslado_id
+            JOIN detalle_donacion dd ON dd.id_detalle_donacion=tr.id_detalle_donacion
+            JOIN donacion d ON d.id_donacion=dd.id_donacion
+            WHERE (:emergencyId IS NULL OR d.id_emergencia=:emergencyId)
+            ORDER BY tr.fecha_salida DESC,r.operacion_id LIMIT 20 OFFSET :offset
+            """).param("emergencyId",emergencyId).param("offset",page * 20L).query(ResolutionDtos.Resolution.class).list();
     }
     public List<Transfer> history(int page) {
-        return jdbc.sql(TRANSFER + " ORDER BY t.fecha_salida DESC,t.operacion_id LIMIT 20 OFFSET :offset")
-            .param("offset",page * 20L).query(Transfer.class).list();
+        return history(page, null);
+    }
+    public List<Transfer> history(int page, Long emergencyId) {
+        return jdbc.sql(TRANSFER + " WHERE (:emergencyId IS NULL OR d.id_emergencia=:emergencyId) ORDER BY t.fecha_salida DESC,t.operacion_id LIMIT 20 OFFSET :offset")
+            .param("emergencyId",emergencyId).param("offset",page * 20L).query(Transfer.class).list();
     }
     public List<Center> centers() {
         return jdbc.sql("SELECT id_centro_distribucion id,nombre,ubicacion,descripcion FROM centro_distribucion ORDER BY id_centro_distribucion")
@@ -103,6 +112,9 @@ public class LogisticsRepository {
             .param("notes",request.observaciones()).param("operation",request.operacionId().toString()).param("fingerprint",fingerprint).update();
     }
     public List<Stock> stock(int page) {
+        return stock(page, null);
+    }
+    public List<Stock> stock(int page, Long emergencyId) {
         return jdbc.sql("""
             SELECT l.id_detalle_donacion detalleDonacionId,d.codigo_trazabilidad codigoTrazabilidad,
             d.id_centro_acopio centroAcopioId,c.nombre centroAcopio,r.nombre recurso,u.codigo unidad,
@@ -128,7 +140,8 @@ public class LogisticsRepository {
               SUM(CASE WHEN origen_distribucion=0 THEN cantidad_asignada ELSE 0 END) historica,
               SUM(CASE WHEN origen_distribucion=1 THEN cantidad_asignada ELSE 0 END) nueva
               FROM detalle_entrega GROUP BY id_detalle_donacion) e ON e.id_detalle_donacion=l.id_detalle_donacion
+            WHERE (:emergencyId IS NULL OR d.id_emergencia=:emergencyId)
             ORDER BY l.id_detalle_donacion DESC LIMIT 20 OFFSET :offset
-            """).param("offset",page * 20L).query(Stock.class).list();
+            """).param("emergencyId",emergencyId).param("offset",page * 20L).query(Stock.class).list();
     }
 }

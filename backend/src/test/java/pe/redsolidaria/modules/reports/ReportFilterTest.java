@@ -26,7 +26,7 @@ class ReportFilterTest {
     @Test void emergencyDatesAndPageArePassedToRepository() {
         var repository = mock(EmergencyRepository.class);
         when(repository.searchByDate(any(), any(), any(), any(), any())).thenReturn(Page.empty());
-        var service = new EmergencyManagementService(repository, mock(), mock(), mock(), mock());
+        var service = new EmergencyManagementService(repository, mock(), mock(), mock(), mock(), mock());
         service.list("flood", "ACTIVA", 1, 20, LocalDate.parse("2026-01-01"), LocalDate.parse("2026-01-31"));
         verify(repository).searchByDate(eq("flood"), eq("ACTIVA"), eq(LocalDate.parse("2026-01-01")), eq(LocalDate.parse("2026-01-31")),
                 argThat(page -> page.getPageNumber() == 1 && page.getPageSize() == 20));

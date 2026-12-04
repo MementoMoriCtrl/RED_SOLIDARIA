@@ -26,7 +26,7 @@ final class MasterAccountProtectionFixture {
     }
     MasterAccountProtectionFixture(UserRepository users,RoleRepository roles,PermissionRepository permissions,PasswordEncoder encoder) {
         this.users=users; this.roles=roles; this.permissions=permissions;
-        service=new AccessManagementService(users,roles,permissions,encoder,mock(pe.redsolidaria.modules.audit.persistence.AuditRecordRepository.class),new tools.jackson.databind.json.JsonMapper());
+        service=new AccessManagementService(users,roles,permissions,encoder,mock(pe.redsolidaria.modules.audit.persistence.AuditRecordRepository.class),new tools.jackson.databind.json.JsonMapper(),mock(pe.redsolidaria.modules.emergencies.persistence.ManagerAssignmentRepository.class),mock(pe.redsolidaria.modules.emergencies.persistence.EmergencyRepository.class));
         catalog=Map.of(1L,permission(1,"ACCESO_ADMINISTRAR"),2L,permission(2,"DONACION_REGISTRAR"),3L,permission(3,"RECURSOS_CONSULTAR"));
         shared=role(101,"ADMINISTRADOR",Set.of(1L,2L));
         alternate=role(102,"COORDINACION",Set.of(1L,2L));

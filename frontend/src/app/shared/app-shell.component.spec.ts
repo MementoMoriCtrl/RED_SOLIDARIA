@@ -29,7 +29,7 @@ describe('AppShellComponent', () => {
 
   it('renders each admin navigation link once and marks the active route', async () => {
     auth.markAuthenticated({ nombre: 'Admin', apellido: 'User', correo: 'admin@example.test',
-      rolCodigo: 'ADMINISTRADOR', rolNombre: 'Administrador', permisos: ['ACCESO_ADMINISTRAR'] });
+      rolCodigo: 'ADMINISTRADOR', rolNombre: 'Administrador', permisos: ['ADMIN_MAESTRO', 'ACCESO_ADMINISTRAR', 'DONACION_REGISTRAR'] });
     const fixture = TestBed.createComponent(AppShellComponent);
     fixture.detectChanges();
 
@@ -47,7 +47,7 @@ describe('AppShellComponent', () => {
 
   it('keeps the requested module order for users with both permissions', () => {
     auth.markAuthenticated({ nombre: 'Admin', apellido: 'Test', correo: 'admin@test',
-      rolCodigo: 'TEST', rolNombre: 'Test', permisos: ['ACCESO_ADMINISTRAR', 'DONACION_REGISTRAR'] });
+      rolCodigo: 'TEST', rolNombre: 'Test', permisos: ['ADMIN_MAESTRO', 'ACCESO_ADMINISTRAR', 'DONACION_REGISTRAR', 'EMERGENCIA_GESTIONAR', 'RECURSO_CONSULTAR', 'DASHBOARD_CONSULTAR', 'REPORTE_ENTREGAS_CONSULTAR'] });
     const fixture = TestBed.createComponent(AppShellComponent);
     fixture.detectChanges();
     const links = Array.from(fixture.nativeElement.querySelectorAll('.side-nav a')) as HTMLAnchorElement[];
@@ -69,9 +69,33 @@ describe('AppShellComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('.side-nav a[href="/admin/auditoria"]').length).toBe(0);
     expect(fixture.nativeElement.querySelectorAll('.side-nav a[href="/admin/emergencias"]').length).toBe(0);
     expect(fixture.nativeElement.querySelectorAll('.side-nav a[href="/admin/catalogos-donaciones"]').length).toBe(0);
-    expect(fixture.nativeElement.querySelectorAll('.side-nav a[href="/donaciones/registro"]').length).toBe(1);
-    expect(fixture.nativeElement.querySelectorAll('.side-nav a[href="/recursos"]').length).toBe(1);
+    expect(fixture.nativeElement.querySelectorAll('.side-nav a[href="/donaciones/registro"]').length).toBe(0);
+    expect(fixture.nativeElement.querySelectorAll('.side-nav a[href="/recursos"]').length).toBe(0);
     expect(fixture.nativeElement.querySelectorAll('.side-nav a[href="/trazabilidad"]').length).toBe(1);
+  });
+
+  it('shows assigned operational access without exposing global administration to a manager', () => {
+    auth.markAuthenticated({ nombre:'Encargado', apellido:'Test', correo:'manager@example.test',
+      rolCodigo:'ENCARGADO_EMERGENCIA', rolNombre:'Encargado', permisos:['EMERGENCIA_GESTIONAR', 'DASHBOARD_CONSULTAR'], emergenciaAsignadaId:12 });
+    const fixture = TestBed.createComponent(AppShellComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.side-nav a[href="/admin/emergencias"]').length).toBe(1);
+    expect(fixture.nativeElement.querySelectorAll('.side-nav a[href="/admin"]').length).toBe(0);
+    expect(fixture.nativeElement.querySelectorAll('.side-nav a[href="/admin/usuarios"]').length).toBe(0);
+    expect(fixture.nativeElement.querySelectorAll('.side-nav a[href="/admin/roles"]').length).toBe(0);
+    expect(fixture.nativeElement.querySelectorAll('.side-nav a[href="/admin/auditoria"]').length).toBe(0);
+  });
+
+  it('hides operational links from a manager whose active assignment is absent', () => {
+    auth.markAuthenticated({ nombre:'Encargado', apellido:'Test', correo:'manager@example.test',
+      rolCodigo:'ENCARGADO_EMERGENCIA', rolNombre:'Encargado',
+      permisos:['EMERGENCIA_GESTIONAR', 'DONACION_REGISTRAR', 'REPORTE_ENTREGAS_CONSULTAR', 'DASHBOARD_CONSULTAR'],
+      emergenciaAsignadaId:null });
+    const fixture = TestBed.createComponent(AppShellComponent);
+    fixture.detectChanges();
+    for (const path of ['/admin', '/admin/emergencias', '/admin/donaciones', '/admin/logistica', '/admin/reportes', '/donaciones/registro']) {
+      expect(fixture.nativeElement.querySelectorAll(`.side-nav a[href="${path}"]`).length).toBe(0);
+    }
   });
 
   it('keeps only the public trace link when signed out', () => {
@@ -84,7 +108,7 @@ describe('AppShellComponent', () => {
   });
   it('marks only the matching donation entry active for users with both permissions', async () => {
     auth.markAuthenticated({ nombre: 'Admin', apellido: 'Test', correo: 'admin@test',
-      rolCodigo: 'TEST', rolNombre: 'Test', permisos: ['DONACION_REGISTRAR', 'ACCESO_ADMINISTRAR'] });
+      rolCodigo: 'TEST', rolNombre: 'Test', permisos: ['ADMIN_MAESTRO', 'DONACION_REGISTRAR', 'ACCESO_ADMINISTRAR'] });
     const fixture = TestBed.createComponent(AppShellComponent);
     fixture.detectChanges();
     for (const path of ['/donaciones/registro', '/admin/catalogos-donaciones']) {
@@ -102,7 +126,7 @@ describe('AppShellComponent', () => {
     { button: '.sidebar-session-button', path: '/admin/catalogos-donaciones' },
   ])('logs out through $button, clears authentication, and rejects protected routes', async ({ button, path }) => {
     auth.markAuthenticated({ nombre: 'Admin', apellido: 'Test', correo: 'admin@test',
-      rolCodigo: 'TEST', rolNombre: 'Test', permisos: ['ACCESO_ADMINISTRAR', 'DONACION_REGISTRAR'] });
+      rolCodigo: 'TEST', rolNombre: 'Test', permisos: ['ADMIN_MAESTRO', 'ACCESO_ADMINISTRAR', 'DONACION_REGISTRAR'] });
     const router = TestBed.inject(Router);
     await router.navigateByUrl(path);
     const fixture = TestBed.createComponent(AppShellComponent);

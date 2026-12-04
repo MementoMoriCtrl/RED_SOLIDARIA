@@ -20,6 +20,9 @@ public interface UserRepository extends JpaRepository<UserAccount, Long> {
     Optional<UserAccount> findByIdForUpdate(@Param("id") Long id);
     @EntityGraph(attributePaths = {"rol", "rol.asignaciones", "rol.asignaciones.permiso"})
     Optional<UserAccount> findByCorreo(String correo);
+    @Query("select a.emergencia.id from ManagerAssignment a where a.usuario.id = :userId and a.estado = :estado")
+    Optional<Long> findAssignedEmergencyId(@Param("userId") Long userId,
+            @Param("estado") pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State estado);
     boolean existsByCorreo(String correo);
     boolean existsByCorreoAndIdNot(String correo, Long id);
     List<UserAccount> findAllByOrderByIdAsc();

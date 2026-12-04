@@ -17,7 +17,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
+import org.junit.jupiter.api.BeforeEach;
 import pe.redsolidaria.config.SecurityConfiguration;
+import pe.redsolidaria.config.EmergencyAuthorization;
 import pe.redsolidaria.modules.access.persistence.UserRepository;
 import pe.redsolidaria.modules.dashboard.api.DashboardController;
 import pe.redsolidaria.modules.dashboard.api.dto.DashboardDtos.*;
@@ -29,6 +31,8 @@ import pe.redsolidaria.modules.dashboard.application.DashboardQueryService;
 class DashboardAuthorizationWebTest {
     @Autowired MockMvc mvc;
     @Autowired DashboardQueryService dashboard;
+    @Autowired EmergencyAuthorization authorization;
+    @BeforeEach void resetAuthorization() { org.mockito.Mockito.reset(authorization); }
 
     @Test void anonymousIsUnauthorized() throws Exception {
         mvc.perform(get("/api/admin/dashboard")).andExpect(status().isUnauthorized());
@@ -40,10 +44,11 @@ class DashboardAuthorizationWebTest {
     }
 
     @Test void administratorCanReadDashboard() throws Exception {
-        when(dashboard.read()).thenReturn(empty());
-        mvc.perform(get("/api/admin/dashboard").with(user("admin").authorities(new SimpleGrantedAuthority("ACCESO_ADMINISTRAR"))))
+        when(dashboard.readForActor(true)).thenReturn(empty());
+        when(authorization.canReadDashboard(org.mockito.ArgumentMatchers.any())).thenReturn(true);
+        mvc.perform(get("/api/admin/dashboard").with(user("master").authorities(new SimpleGrantedAuthority("ADMIN_MAESTRO"))))
                 .andExpect(status().isOk());
-        verify(dashboard).read();
+        verify(dashboard).readForActor(true);
     }
 
     private static DashboardResponse empty() {
@@ -56,5 +61,6 @@ class DashboardAuthorizationWebTest {
     @TestConfiguration static class MockDependencies {
         @Bean DashboardQueryService dashboardQueryService() { return mock(DashboardQueryService.class); }
         @Bean UserRepository userRepository() { return mock(UserRepository.class); }
+        @Bean EmergencyAuthorization emergencyAuthorization() { return mock(EmergencyAuthorization.class); }
     }
 }

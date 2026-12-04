@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -14,6 +15,7 @@ import pe.redsolidaria.modules.audit.application.AuditQueryService;
 
 @RestController
 @RequestMapping("/api/admin/auditoria")
+@PreAuthorize("hasAuthority('ADMIN_MAESTRO')")
 public class AuditQueryController {
     private final AuditQueryService service;
 

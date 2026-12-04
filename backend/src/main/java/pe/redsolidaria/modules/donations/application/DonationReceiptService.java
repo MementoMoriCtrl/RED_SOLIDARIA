@@ -286,7 +286,6 @@ public class DonationReceiptService {
                 donation.getUsuarioRegistro().getId(),canVerify);
         }).toList();
     }
-    @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('ACCESO_ADMINISTRAR')")
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public RegisterReceiptResponse decide(long donationId,String receiptUuid,String email,DecideSurplusRequest request) {
         if (request==null || request.operacionId()==null || request.aprobar()==null || clean(request.observaciones())==null

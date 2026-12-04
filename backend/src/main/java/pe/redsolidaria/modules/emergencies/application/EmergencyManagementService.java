@@ -11,6 +11,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.web.server.ResponseStatusException;
 import pe.redsolidaria.modules.access.domain.UserAccount;
 import pe.redsolidaria.modules.access.persistence.UserRepository;
@@ -20,18 +21,24 @@ import pe.redsolidaria.modules.emergencies.domain.AffectedZone;
 import pe.redsolidaria.modules.emergencies.domain.Emergency;
 import pe.redsolidaria.modules.emergencies.persistence.AffectedZoneRepository;
 import pe.redsolidaria.modules.emergencies.persistence.EmergencyRepository;
+import pe.redsolidaria.modules.emergencies.persistence.ManagerAssignmentRepository;
+import pe.redsolidaria.modules.emergencies.domain.ManagerAssignment;
+import pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @Service
 public class EmergencyManagementService {
     private final EmergencyRepository emergencies;
+    private final ManagerAssignmentRepository assignments;
     private final AffectedZoneRepository zones;
     private final UserRepository users;
     private final AuditRecordRepository audit;
     private final EntityManager entityManager;
 
-    public EmergencyManagementService(EmergencyRepository emergencies, AffectedZoneRepository zones,
-            UserRepository users, AuditRecordRepository audit, EntityManager entityManager) {
+    public EmergencyManagementService(EmergencyRepository emergencies, ManagerAssignmentRepository assignments,
+            AffectedZoneRepository zones, UserRepository users, AuditRecordRepository audit, EntityManager entityManager) {
         this.emergencies = emergencies;
+        this.assignments = assignments;
         this.zones = zones;
         this.users = users;
         this.audit = audit;
@@ -49,7 +56,23 @@ public class EmergencyManagementService {
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("fechaInicio"), Sort.Order.desc("id")));
         var results = from == null && to == null ? emergencies.search(clean(text), clean(state), pageable)
                 : emergencies.searchByDate(clean(text), clean(state), from, to, pageable);
-        return new EmergencyPageResponse(results.getContent().stream().map(EmergencyManagementService::toListItem).toList(),
+        return new EmergencyPageResponse(results.getContent().stream().map(this::toListItem).toList(),
+                results.getNumber(), results.getSize(), results.getTotalElements(), results.getTotalPages(), results.isLast());
+    }
+
+    @Transactional(readOnly = true)
+    public EmergencyPageResponse listForActor(String email, String text, String state, int page, int size,
+            java.time.LocalDate from, java.time.LocalDate to) {
+        pe.redsolidaria.modules.reports.ReportDates.validate(from, to);
+        UserAccount actor = requireActor(email);
+        var pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("fechaInicio"), Sort.Order.desc("id")));
+        var results = actor.esAdministradorMaestro()
+                ? (from == null && to == null ? emergencies.search(clean(text), clean(state), pageable)
+                    : emergencies.searchByDate(clean(text), clean(state), from, to, pageable))
+                : (from == null && to == null
+                    ? emergencies.searchAssigned(actor.getId(), clean(text), clean(state), State.ACTIVA, pageable)
+                    : emergencies.searchAssignedByDate(actor.getId(), clean(text), clean(state), from, to, State.ACTIVA, pageable));
+        return new EmergencyPageResponse(results.getContent().stream().map(this::toListItem).toList(),
                 results.getNumber(), results.getSize(), results.getTotalElements(), results.getTotalPages(), results.isLast());
     }
 
@@ -124,6 +147,96 @@ public class EmergencyManagementService {
         entityManager.refresh(zone);
         record(actor, "ZONA_AFECTADA", zone.getId(), "ACTUALIZACION_ZONA_AFECTADA", before, zoneData(zone));
         return toZoneResponse(zone);
+    }
+
+    @Transactional(readOnly = true)
+    public EmergencyManagerResponse manager(long emergencyId) {
+        Emergency emergency = requireEmergency(emergencyId);
+        return managerResponse(emergency.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<ManagerAssignmentResponse> managerHistory(long emergencyId) {
+        requireEmergency(emergencyId);
+        return assignments.findAllByEmergencia_IdOrderByCreadaEnDescIdDesc(emergencyId).stream()
+                .map(EmergencyManagementService::assignmentResponse).toList();
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public EmergencyManagerResponse assignManager(long emergencyId, Long userId, String actorEmail) {
+        UserAccount actor = requireActor(actorEmail);
+        if (!actor.esAdministradorMaestro())
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo el Administrador Maestro puede asignar encargados");
+
+        if (emergencyId <= 0) throw badRequest("El identificador de emergencia debe ser positivo");
+        requireEmergency(emergencyId);
+        ManagerAssignment targetSnapshotAssignment = assignments.findByEmergencia_IdAndEstado(emergencyId, State.ACTIVA).orElse(null);
+        ManagerAssignment userSnapshotAssignment = userId == null ? null
+                : assignments.findByUsuario_IdAndEstado(userId, State.ACTIVA).orElse(null);
+
+        java.util.Set<Long> userIds = new java.util.TreeSet<>();
+        if (userId != null) userIds.add(userId);
+        if (targetSnapshotAssignment != null) userIds.add(targetSnapshotAssignment.getUsuario().getId());
+        if (userSnapshotAssignment != null) userIds.add(userSnapshotAssignment.getUsuario().getId());
+        java.util.Map<Long, UserAccount> lockedUsers = new java.util.LinkedHashMap<>();
+        for (Long id : userIds) lockedUsers.put(id, users.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado")));
+
+        UserAccount next = userId == null ? null : lockedUsers.get(userId);
+        if (next != null) {
+            if (next.tieneMarcaAdministradorMaestro())
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "El Administrador Maestro no puede ser encargado operativo");
+            if (!"ACTIVO".equalsIgnoreCase(next.getEstado()))
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "El encargado debe tener una cuenta activa");
+            if (!"ENCARGADO_EMERGENCIA".equalsIgnoreCase(next.getRol().getCodigo())
+                    || !next.permisosEfectivos().contains("EMERGENCIA_GESTIONAR"))
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "El usuario debe tener el rol operativo ENCARGADO_EMERGENCIA");
+        }
+
+        java.util.Set<Long> emergencyIds = new java.util.TreeSet<>();
+        emergencyIds.add(emergencyId);
+        if (userSnapshotAssignment != null) emergencyIds.add(userSnapshotAssignment.getEmergencia().getId());
+        java.util.Map<Long, Emergency> lockedEmergencies = new java.util.LinkedHashMap<>();
+        for (Long id : emergencyIds) lockedEmergencies.put(id, emergencies.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Emergencia no encontrada")));
+        Emergency target = lockedEmergencies.get(emergencyId);
+        ManagerAssignment activeTarget = assignments.findActiveByEmergencyForUpdate(emergencyId, State.ACTIVA).orElse(null);
+        ManagerAssignment activeUser = userId == null ? null
+                : assignments.findActiveByUserForUpdate(userId, State.ACTIVA).orElse(null);
+        if (!sameAssignment(targetSnapshotAssignment, activeTarget)
+                || !sameAssignment(userSnapshotAssignment, activeUser))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "La asignación cambió durante la operación; vuelve a consultar e inténtalo otra vez");
+
+        if (activeTarget != null && next != null && activeTarget.getUsuario().getId().equals(next.getId()))
+            return managerResponse(emergencyId);
+        if (activeTarget == null && next == null) return managerResponse(emergencyId);
+
+        if (activeUser != null && !activeUser.getEmergencia().getId().equals(emergencyId)) {
+            var before = assignmentData(activeUser);
+            activeUser.cambiarEstado(State.REVOCADA);
+            assignments.saveAndFlush(activeUser);
+            record(actor, "ASIGNACION_EMERGENCIA", activeUser.getId(), "REASIGNACION_ENCARGADO", before,
+                    assignmentData(activeUser));
+        }
+        if (activeTarget != null) {
+            var before = assignmentData(activeTarget);
+            activeTarget.cambiarEstado(State.REVOCADA);
+            assignments.saveAndFlush(activeTarget);
+            record(actor, "ASIGNACION_EMERGENCIA", activeTarget.getId(), next == null ? "REVOCACION_ENCARGADO" : "REVOCACION_POR_REASIGNACION",
+                    before, assignmentData(activeTarget));
+        }
+        if (next != null) {
+            try {
+                ManagerAssignment created = assignments.saveAndFlush(new ManagerAssignment(target, next));
+                record(actor, "ASIGNACION_EMERGENCIA", created.getId(), "ASIGNACION_ENCARGADO", null,
+                        assignmentData(created));
+            } catch (DataIntegrityViolationException conflict) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "El usuario o la emergencia ya tiene otra asignación activa", conflict);
+            }
+        }
+        return managerResponse(emergencyId);
     }
 
     private Emergency requireEmergency(long id) {
@@ -231,9 +344,14 @@ public class EmergencyManagementService {
         return data;
     }
 
-    private static EmergencyListItem toListItem(Emergency emergency) {
+    private EmergencyListItem toListItem(Emergency emergency) {
+        var manager = assignments.findByEmergencia_IdAndEstado(emergency.getId(), State.ACTIVA)
+                .map(ManagerAssignment::getUsuario).orElse(null);
         return new EmergencyListItem(emergency.getId(), emergency.getNombre(), emergency.getTipo(),
-                emergency.getFechaInicio(), emergency.getFechaFin(), emergency.getEstado());
+                emergency.getFechaInicio(), emergency.getFechaFin(), emergency.getEstado(),
+                manager == null ? null : manager.getId(),
+                manager == null ? null : manager.getNombre() + " " + manager.getApellido(),
+                manager == null ? null : manager.getCorreo());
     }
 
     private EmergencyDetailResponse toDetail(Emergency emergency) {
@@ -241,7 +359,31 @@ public class EmergencyManagementService {
                 .map(EmergencyManagementService::toZoneResponse).toList();
         return new EmergencyDetailResponse(emergency.getId(), emergency.getNombre(), emergency.getTipo(),
                 emergency.getDescripcion(), emergency.getFechaInicio(), emergency.getFechaFin(), emergency.getEstado(),
-                emergency.getCreadoEn(), emergency.getActualizadoEn(), affectedZones);
+                emergency.getCreadoEn(), emergency.getActualizadoEn(), affectedZones, managerResponse(emergency.getId()));
+    }
+
+    private EmergencyManagerResponse managerResponse(Long emergencyId) {
+        UserAccount manager = assignments.findByEmergencia_IdAndEstado(emergencyId, State.ACTIVA)
+                .map(ManagerAssignment::getUsuario).orElse(null);
+        return manager == null ? new EmergencyManagerResponse(emergencyId, null, null, null, null, null)
+                : new EmergencyManagerResponse(emergencyId, manager.getId(), manager.getNombre(),
+                        manager.getApellido(), manager.getCorreo(), manager.getEstado());
+    }
+
+    private static Map<String, Object> assignmentData(ManagerAssignment assignment) {
+        return Map.of("asignacionId", assignment.getId(), "emergenciaId", assignment.getEmergencia().getId(),
+                "usuarioId", assignment.getUsuario().getId(), "estado", assignment.getEstado().name());
+    }
+
+    private static boolean sameAssignment(ManagerAssignment expected, ManagerAssignment actual) {
+        return expected == null ? actual == null : actual != null && expected.getId().equals(actual.getId());
+    }
+
+    private static ManagerAssignmentResponse assignmentResponse(ManagerAssignment assignment) {
+        UserAccount user = assignment.getUsuario();
+        return new ManagerAssignmentResponse(assignment.getId(), assignment.getEmergencia().getId(), user.getId(),
+                user.getNombre(), user.getApellido(), user.getCorreo(), assignment.getEstado().name(),
+                assignment.getCreadaEn(), assignment.getActualizadaEn());
     }
 
     private static AffectedZoneResponse toZoneResponse(AffectedZone zone) {

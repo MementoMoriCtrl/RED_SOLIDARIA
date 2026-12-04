@@ -5,7 +5,7 @@ import { Router, UrlTree, provideRouter } from '@angular/router';
 import { firstValueFrom, Observable } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SessionAuthService } from './session-auth.service';
-import { administratorGuard, authenticatedGuard, donationRegistrationGuard } from './auth.guards';
+import { administratorGuard, authenticatedGuard, dashboardGuard, donationRegistrationGuard, emergencyOperationsGuard } from './auth.guards';
 
 describe('session guards', () => {
   let auth: SessionAuthService; let router: Router;
@@ -23,10 +23,36 @@ describe('session guards', () => {
     expect(await decision).toBe(true);
   });
   it('keeps administrative and registration permissions independent', async () => {
-    auth.markAuthenticated({ nombre:'A', apellido:'B', correo:'a@test', rolCodigo:'R', rolNombre:'R', permisos:['DONACION_REGISTRAR'] });
+    auth.markAuthenticated({ nombre:'A', apellido:'B', correo:'a@test', rolCodigo:'ENCARGADO_EMERGENCIA', rolNombre:'Encargado',
+      permisos:['DONACION_REGISTRAR', 'EMERGENCIA_GESTIONAR'], emergenciaAsignadaId:12 });
     const registration = TestBed.runInInjectionContext(() => donationRegistrationGuard({} as never, {} as never));
     const admin = TestBed.runInInjectionContext(() => administratorGuard({} as never, {} as never));
     expect(await firstValueFrom(registration as Observable<unknown>)).toBe(true);
     expect(await firstValueFrom(admin as Observable<unknown>)).toBeInstanceOf(UrlTree);
+  });
+  it('allows an assigned emergency manager into operations without granting administration', async () => {
+    auth.markAuthenticated({ nombre:'A', apellido:'B', correo:'a@test', rolCodigo:'ENCARGADO_EMERGENCIA', rolNombre:'Encargado',
+      permisos:['EMERGENCIA_GESTIONAR'], emergenciaAsignadaId:12 });
+    const operations = TestBed.runInInjectionContext(() => emergencyOperationsGuard({} as never, {} as never));
+    const admin = TestBed.runInInjectionContext(() => administratorGuard({} as never, {} as never));
+    expect(await firstValueFrom(operations as Observable<unknown>)).toBe(true);
+    expect(await firstValueFrom(admin as Observable<unknown>)).toBeInstanceOf(UrlTree);
+  });
+  it('denies operational routes without an active assignment and preserves master global access', async () => {
+    auth.markAuthenticated({ nombre:'A', apellido:'B', correo:'a@test', rolCodigo:'ENCARGADO_EMERGENCIA', rolNombre:'Encargado',
+      permisos:['EMERGENCIA_GESTIONAR'], emergenciaAsignadaId:null });
+    let decision = TestBed.runInInjectionContext(() => emergencyOperationsGuard({} as never, {} as never));
+    expect(await firstValueFrom(decision as Observable<unknown>)).toBeInstanceOf(UrlTree);
+    auth.markAuthenticated({ nombre:'M', apellido:'T', correo:'m@test', rolCodigo:'ADMIN', rolNombre:'Admin', permisos:['ADMIN_MAESTRO'] });
+    decision = TestBed.runInInjectionContext(() => emergencyOperationsGuard({} as never, {} as never));
+    expect(await firstValueFrom(decision as Observable<unknown>)).toBe(true);
+    const masterRoute = TestBed.runInInjectionContext(() => administratorGuard({} as never, {} as never));
+    expect(await firstValueFrom(masterRoute as Observable<unknown>)).toBe(true);
+  });
+  it('does not expose the global dashboard to an emergency manager', async () => {
+    auth.markAuthenticated({ nombre:'A', apellido:'B', correo:'a@test', rolCodigo:'ENCARGADO_EMERGENCIA', rolNombre:'Encargado',
+      permisos:['EMERGENCIA_GESTIONAR', 'DASHBOARD_CONSULTAR'], emergenciaAsignadaId:12 });
+    const decision = TestBed.runInInjectionContext(() => dashboardGuard({} as never, {} as never));
+    expect(await firstValueFrom(decision as Observable<unknown>)).toBeInstanceOf(UrlTree);
   });
 });

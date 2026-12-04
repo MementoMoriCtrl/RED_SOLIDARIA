@@ -26,11 +26,16 @@ class AccessManagementServiceTest {
     @Mock RoleRepository roles;
     @Mock PermissionRepository permissions;
     @Mock pe.redsolidaria.modules.audit.persistence.AuditRecordRepository audit;
+    pe.redsolidaria.modules.emergencies.persistence.ManagerAssignmentRepository assignments = mock(pe.redsolidaria.modules.emergencies.persistence.ManagerAssignmentRepository.class);
+    pe.redsolidaria.modules.emergencies.persistence.EmergencyRepository emergencies = mock(pe.redsolidaria.modules.emergencies.persistence.EmergencyRepository.class);
     final tools.jackson.databind.json.JsonMapper json = new tools.jackson.databind.json.JsonMapper();
-    private AccessManagementService service(org.springframework.security.crypto.password.PasswordEncoder encoder) { return new AccessManagementService(users, roles, permissions, encoder, audit, json); }
+    private AccessManagementService service(org.springframework.security.crypto.password.PasswordEncoder encoder) { return new AccessManagementService(users, roles, permissions, encoder, audit, json, assignments, emergencies); }
     private void mockActor() {
         var r = new Role("ADMIN", "Admin", null); r.asignar(new Permission("ACCESO_ADMINISTRAR", null));
-        lenient().when(users.findByCorreo("actor@example.test")).thenReturn(java.util.Optional.of(new UserAccount(r, "Actor", "Test", "actor@example.test", "unused", "ACTIVO")));
+        r.asignar(new Permission("DONACION_REGISTRAR", null));
+        var actor = new UserAccount(r, "Actor", "Test", "actor@example.test", "unused", "ACTIVO");
+        org.springframework.test.util.ReflectionTestUtils.setField(actor, "adminMaestro", true);
+        lenient().when(users.findByCorreo("actor@example.test")).thenReturn(java.util.Optional.of(actor));
     }
 
     @Test void normalizesEmailBeforeCheckingDuplicates() {
@@ -94,7 +99,39 @@ class AccessManagementServiceTest {
         assertEquals("ana@example.test", profile.correo());
         assertEquals("ADMINISTRADOR", profile.rolCodigo());
         assertEquals(java.util.Set.of("ACCESO_ADMINISTRAR", "DONACION_REGISTRAR"), profile.permisos());
+        assertNull(profile.emergenciaAsignadaId());
         assertFalse(profile.toString().contains("hash-no-debe-exponerse"));
+    }
+
+    @Test
+    void activeEmergencyManagerReceivesOnlyItsActiveAssignmentInSessionProfile() {
+        var role = new Role("ENCARGADO_EMERGENCIA", "Encargado de emergencia", null);
+        role.asignar(new Permission("EMERGENCIA_GESTIONAR", "Gestionar emergencia"));
+        var account = new UserAccount(role, "Ana", "Pérez", "ana@example.test", "hash", "ACTIVO");
+        org.springframework.test.util.ReflectionTestUtils.setField(account, "id", 22L);
+        when(users.findByCorreo("ana@example.test")).thenReturn(java.util.Optional.of(account));
+        when(users.findAssignedEmergencyId(22L, pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.ACTIVA))
+                .thenReturn(java.util.Optional.of(7L));
+
+        var profile = service(new BCryptPasswordEncoder(4)).authenticatedProfile("ana@example.test");
+
+        assertEquals(7L, profile.emergenciaAsignadaId());
+        assertEquals(java.util.Set.of("EMERGENCIA_GESTIONAR"), profile.permisos());
+        assertFalse(profile.permisos().contains("ACCESO_ADMINISTRAR"));
+    }
+
+    @Test
+    void inactiveEmergencyManagerDoesNotReceiveAnOperationalAssignment() {
+        var role = new Role("ENCARGADO_EMERGENCIA", "Encargado de emergencia", null);
+        role.asignar(new Permission("EMERGENCIA_GESTIONAR", null));
+        var account = new UserAccount(role, "Ana", "Pérez", "ana@example.test", "hash", "INACTIVO");
+        org.springframework.test.util.ReflectionTestUtils.setField(account, "id", 22L);
+        when(users.findByCorreo("ana@example.test")).thenReturn(java.util.Optional.of(account));
+
+        var profile = service(new BCryptPasswordEncoder(4)).authenticatedProfile("ana@example.test");
+
+        assertNull(profile.emergenciaAsignadaId());
+        verify(users, never()).findAssignedEmergencyId(any(), any());
     }
 
     @Test
@@ -119,17 +156,68 @@ class AccessManagementServiceTest {
     }
 
     @Test
+    void deactivationSuspendsActiveAssignmentAndAuditsItWithoutDeletingHistory() {
+        mockActor();
+        var role = new Role("ENCARGADO_EMERGENCIA", "Encargado", null);
+        org.springframework.test.util.ReflectionTestUtils.setField(role, "id", 7L);
+        var user = new UserAccount(role, "Ana", "Prueba", "ana@example.test", "hash", "ACTIVO");
+        org.springframework.test.util.ReflectionTestUtils.setField(user, "id", 3L);
+        when(users.findByIdForUpdate(3L)).thenReturn(java.util.Optional.of(user));
+        when(roles.findByIdForUpdate(7L)).thenReturn(java.util.Optional.of(role));
+        var emergency = new pe.redsolidaria.modules.emergencies.domain.Emergency("Inundación", "INUNDACION", null,
+                java.time.LocalDate.parse("2026-06-01"), null, "ACTIVA");
+        org.springframework.test.util.ReflectionTestUtils.setField(emergency, "id", 10L);
+        var assignment = new pe.redsolidaria.modules.emergencies.domain.ManagerAssignment(emergency, user);
+        org.springframework.test.util.ReflectionTestUtils.setField(assignment, "id", 11L);
+        when(assignments.findByUsuario_IdAndEstado(3L, pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.ACTIVA))
+                .thenReturn(java.util.Optional.of(assignment));
+        when(emergencies.findByIdForUpdate(10L)).thenReturn(java.util.Optional.of(emergency));
+        when(assignments.findActiveByUserForUpdate(3L, pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.ACTIVA))
+                .thenReturn(java.util.Optional.of(assignment));
+        when(assignments.saveAndFlush(assignment)).thenReturn(assignment);
+        when(users.save(user)).thenReturn(user);
+        when(users.findAssignedEmergencyId(3L, pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.ACTIVA))
+                .thenReturn(java.util.Optional.empty());
+
+        var response = service(new BCryptPasswordEncoder(4)).changeUserState(3L,
+                new pe.redsolidaria.modules.access.api.dto.AccessDtos.ChangeUserStateRequest("INACTIVO"),
+                "actor@example.test");
+
+        assertEquals("INACTIVO", response.estado());
+        assertEquals(pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.SUSPENDIDA, assignment.getEstado());
+        verify(assignments).saveAndFlush(assignment);
+        var records = org.mockito.ArgumentCaptor.forClass(pe.redsolidaria.modules.audit.domain.AuditRecord.class);
+        verify(audit, org.mockito.Mockito.atLeastOnce()).saveAndFlush(records.capture());
+        assertTrue(records.getAllValues().stream().anyMatch(r -> "SUSPENSION_POR_DESACTIVACION".equals(r.getAccion())));
+    }
+
+    @Test
+    void reactivationDoesNotRestoreSuspendedAssignments() {
+        mockActor();
+        var role = new Role("ENCARGADO_EMERGENCIA", "Encargado", null);
+        org.springframework.test.util.ReflectionTestUtils.setField(role, "id", 7L);
+        var user = new UserAccount(role, "Ana", "Prueba", "ana@example.test", "hash", "INACTIVO");
+        org.springframework.test.util.ReflectionTestUtils.setField(user, "id", 3L);
+        when(users.findByIdForUpdate(3L)).thenReturn(java.util.Optional.of(user));
+        when(roles.findByIdForUpdate(7L)).thenReturn(java.util.Optional.of(role));
+        when(users.save(user)).thenReturn(user);
+        when(users.findAssignedEmergencyId(3L, pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.ACTIVA))
+                .thenReturn(java.util.Optional.empty());
+
+        var response = service(new BCryptPasswordEncoder(4)).changeUserState(3L,
+                new pe.redsolidaria.modules.access.api.dto.AccessDtos.ChangeUserStateRequest("ACTIVO"),
+                "actor@example.test");
+
+        assertEquals("ACTIVO", response.estado());
+        verifyNoInteractions(assignments, emergencies);
+    }
+
+    @Test
     void normalRolePermissionUpdateCannotGrantAdministrativeAccess() {
         var actorRole=new Role("ADMINISTRADOR","Administrador",null);
         actorRole.asignar(new Permission("ACCESO_ADMINISTRAR",null));
         when(users.findByCorreo("actor@example.test")).thenReturn(java.util.Optional.of(
             new UserAccount(actorRole,"Actor","Prueba","actor@example.test","unused","ACTIVO")));
-        var role = mock(Role.class);
-        var adminPermission = mock(Permission.class);
-        when(roles.findByIdForUpdate(9L)).thenReturn(java.util.Optional.of(role));
-        when(role.getAsignaciones()).thenReturn(java.util.List.of());
-        when(adminPermission.getCodigo()).thenReturn("ACCESO_ADMINISTRAR");
-        when(permissions.findAllById(java.util.Set.of(4L))).thenReturn(java.util.List.of(adminPermission));
         var service = service(new BCryptPasswordEncoder(4));
 
         var failure = assertThrows(ResponseStatusException.class,
@@ -137,7 +225,7 @@ class AccessManagementServiceTest {
                         new pe.redsolidaria.modules.access.api.dto.AccessDtos.ReplaceRolePermissionsRequest(java.util.Set.of(4L)),"actor@example.test"));
 
         assertEquals(org.springframework.http.HttpStatus.FORBIDDEN, failure.getStatusCode());
-        verify(role, never()).reemplazarPermisos(any());
+        verify(users, never()).save(any());
     }
     @Test void reservedMasterPermissionCannotBeCreatedOrAssignedToAnyRole() {
         mockActor();
@@ -146,8 +234,6 @@ class AccessManagementServiceTest {
             new pe.redsolidaria.modules.access.api.dto.AccessDtos.CreatePermissionRequest("ADMIN_MAESTRO",null), "actor@example.test")).getStatusCode().value());
         var role = new Role("ADMINISTRADOR","Administrador",null);
         role.asignar(new Permission("ACCESO_ADMINISTRAR",null));
-        when(users.findByCorreo("actor@example.test")).thenReturn(java.util.Optional.of(
-            new UserAccount(role,"Actor","Prueba","actor@example.test","unused","ACTIVO")));
         when(roles.findByIdForUpdate(4L)).thenReturn(java.util.Optional.of(role));
         when(permissions.findAllById(java.util.Set.of(5L))).thenReturn(java.util.List.of(new Permission("ADMIN_MAESTRO",null)));
         assertEquals(403,assertThrows(ResponseStatusException.class,() -> service.replaceRolePermissions(4L,

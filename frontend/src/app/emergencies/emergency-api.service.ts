@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AffectedZone, CreateEmergencyRequest, EmergencyDetail, EmergencyPage, SaveAffectedZoneRequest, SaveEmergencyRequest } from './emergency.model';
+import { AffectedZone, CreateEmergencyRequest, EmergencyDetail, EmergencyManager, EmergencyPage, ManagerAssignmentHistoryItem, SaveAffectedZoneRequest, SaveEmergencyRequest } from './emergency.model';
 
 @Injectable({ providedIn: 'root' })
 export class EmergencyApiService {
@@ -23,5 +23,14 @@ export class EmergencyApiService {
   createZone(id: number, request: SaveAffectedZoneRequest): Observable<AffectedZone> { return this.http.post<AffectedZone>(`${this.endpoint}/${id}/zonas`, request); }
   updateZone(id: number, zoneId: number, request: SaveAffectedZoneRequest): Observable<AffectedZone> {
     return this.http.put<AffectedZone>(`${this.endpoint}/${id}/zonas/${zoneId}`, request);
+  }
+  assignManager(id: number, usuarioId: number): Observable<EmergencyManager> {
+    return this.http.put<EmergencyManager>(`${this.endpoint}/${id}/encargado`, { usuarioId });
+  }
+  revokeManager(id: number): Observable<EmergencyManager> {
+    return this.http.delete<EmergencyManager>(`${this.endpoint}/${id}/encargado`);
+  }
+  managerHistory(id: number): Observable<ManagerAssignmentHistoryItem[]> {
+    return this.http.get<ManagerAssignmentHistoryItem[]>(`${this.endpoint}/${id}/encargado/historial`);
   }
 }

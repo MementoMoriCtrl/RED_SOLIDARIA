@@ -27,11 +27,22 @@ export class AppShellComponent {
   @Input() footerText = 'Red Solidaria';
 
   get showAdminLink(): boolean {
-    return this.auth.hasPermission('ACCESO_ADMINISTRAR');
+    return this.auth.hasPermission('ADMIN_MAESTRO');
   }
 
+  get showDashboardLink(): boolean { return this.auth.hasPermission('ADMIN_MAESTRO')
+    || this.auth.profile()?.rolCodigo !== 'ENCARGADO_EMERGENCIA' && this.auth.hasPermission('DASHBOARD_CONSULTAR'); }
+  private get hasEmergencyScope(): boolean { return this.auth.hasPermission('ADMIN_MAESTRO') || this.auth.hasOperationalEmergencyAccess(); }
+  get showEmergencyLink(): boolean { return this.auth.hasPermission('ADMIN_MAESTRO')
+    || this.hasEmergencyScope && this.auth.hasPermission('EMERGENCIA_GESTIONAR'); }
+  get showDonationOperationsLink(): boolean { return this.hasEmergencyScope
+    && (this.auth.hasPermission('ADMIN_MAESTRO') || this.auth.hasPermission('DONACION_CONSULTAR')); }
+  get showLogisticsLink(): boolean { return this.showEmergencyLink; }
+  get showReportsLink(): boolean { return this.auth.hasPermission('ADMIN_MAESTRO')
+    || this.hasEmergencyScope && this.auth.hasPermission('REPORTE_ENTREGAS_CONSULTAR'); }
+
   get showResourceLink(): boolean {
-    return this.auth.state() === 'authenticated';
+    return this.auth.hasPermission('ADMIN_MAESTRO') || this.auth.hasPermission('RECURSO_CONSULTAR');
   }
-  get showDonationRegistrationLink(): boolean { return this.auth.hasPermission('DONACION_REGISTRAR'); }
+  get showDonationRegistrationLink(): boolean { return this.hasEmergencyScope && this.auth.hasPermission('DONACION_REGISTRAR'); }
 }

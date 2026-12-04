@@ -20,6 +20,7 @@ public class DonationRegistrationController {
     public DonationRegistrationController(DonationRegistrationService service) { this.service = service; }
 
     @PostMapping
+    @org.springframework.security.access.prepost.PreAuthorize("@emergencyAuthorization.canRegisterDonation(authentication, #request.emergenciaId())")
     public ResponseEntity<DonationResponse> register(@Valid @RequestBody CreateDonationRequest request,
                                                        Authentication authentication) {
         DonationResponse created = service.register(request, authentication.getName());

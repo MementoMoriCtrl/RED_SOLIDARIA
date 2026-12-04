@@ -10,6 +10,7 @@ export interface AdministrativeUser {
   creadoEn: string | null;
   actualizadoEn: string | null;
   readonly administradorMaestro: boolean;
+  emergenciaAsignadaId?: number | null;
 }
 
 export interface CreateUserRequest {

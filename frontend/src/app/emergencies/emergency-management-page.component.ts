@@ -8,7 +8,10 @@ import { EMERGENCY_TYPES, INITIAL_EMERGENCY_STATES } from '../shared/form-option
 import { AppShellComponent } from '../shared/app-shell.component';
 import { EmergencyApiService } from './emergency-api.service';
 import { EmergencyBalanceComponent } from './emergency-balance.component';
-import { AffectedZone, CreateEmergencyRequest, EmergencyDetail, EmergencyListItem, SaveAffectedZoneRequest, SaveEmergencyRequest } from './emergency.model';
+import { AffectedZone, CreateEmergencyRequest, EmergencyDetail, EmergencyListItem, ManagerAssignmentHistoryItem, SaveAffectedZoneRequest, SaveEmergencyRequest } from './emergency.model';
+import { SessionAuthService } from '../auth/session-auth.service';
+import { AccessApiService } from '../admin/access-api.service';
+import { AdministrativeUser } from '../admin/access.model';
 
 @Component({
   selector: 'app-emergency-management-page', standalone: true,
@@ -19,6 +22,8 @@ import { AffectedZone, CreateEmergencyRequest, EmergencyDetail, EmergencyListIte
 export class EmergencyManagementPageComponent implements OnInit {
   private readonly api = inject(EmergencyApiService);
   private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly auth = inject(SessionAuthService);
+  private readonly accessApi = inject(AccessApiService);
   readonly emergencyTypes = EMERGENCY_TYPES;
   readonly initialStates = INITIAL_EMERGENCY_STATES;
   readonly stateOptions: readonly string[] = [...INITIAL_EMERGENCY_STATES, 'Completada'];
@@ -33,8 +38,16 @@ export class EmergencyManagementPageComponent implements OnInit {
   formOpen = false; editingId: number | null = null;
   name = ''; type = ''; description = ''; startDate = ''; endDate = ''; createState = '';
   nextState = ''; zoneId: number | null = null; zoneName = ''; zoneLocation = ''; zoneDescription = '';
+  managerUsers: AdministrativeUser[] = []; managerUserId: number | null = null;
+  assignmentOpen = false;
+  assignmentHistory: ManagerAssignmentHistoryItem[] = [];
+  assignmentHistoryOpen = false;
+  loadingAssignmentHistory = false;
+  get isMaster(): boolean { return this.auth.hasPermission('ADMIN_MAESTRO'); }
 
-  ngOnInit(): void { this.load(); }
+  ngOnInit(): void {
+    this.load();
+  }
 
   load(page = 0): void {
     if (this.filterFrom && this.filterTo && this.filterFrom > this.filterTo) {
@@ -51,7 +64,7 @@ export class EmergencyManagementPageComponent implements OnInit {
   }
 
   newEmergency(): void {
-    if (this.saving || this.loadingDetail) return;
+    if (!this.isMaster || this.saving || this.loadingDetail) return;
     this.selected = null; this.nextState = ''; this.resetZoneForm();
     this.editingId = null; this.name = this.type = this.description = this.startDate = this.endDate = this.createState = '';
     this.customType = ''; this.formOpen = true; this.success = null; this.error = null;
@@ -66,13 +79,41 @@ export class EmergencyManagementPageComponent implements OnInit {
     })).subscribe({
       next: (detail) => { this.selected = detail; this.editingId = detail.id; this.name = detail.nombre;
         this.setType(detail.tipo); this.description = detail.descripcion ?? ''; this.startDate = detail.fechaInicio;
-        this.endDate = detail.fechaFin ?? ''; this.nextState = detail.estado; this.formOpen = true; this.resetZoneForm(); },
+        this.endDate = detail.fechaFin ?? ''; this.nextState = detail.estado; this.managerUserId = detail.encargado?.usuarioId ?? null;
+        this.assignmentOpen = false; this.assignmentHistory = []; this.assignmentHistoryOpen = false;
+        this.formOpen = true; this.resetZoneForm(); },
+      error: (response: HttpErrorResponse) => { this.error = this.errorMessage(response); },
+    });
+  }
+
+  private loadManagerUsers(): void {
+    this.accessApi.users().subscribe({
+      next: users => { this.managerUsers = users.filter(user => user.estado === 'ACTIVO' && user.rolCodigo === 'ENCARGADO_EMERGENCIA'); this.changeDetector.markForCheck(); },
+      error: () => { this.managerUsers = []; },
+    });
+  }
+
+  openAssignment(): void {
+    if (!this.isMaster || !this.selected) return;
+    this.managerUserId = this.selected.encargado?.usuarioId ?? null;
+    this.assignmentOpen = true;
+    if (this.managerUsers.length === 0) this.loadManagerUsers();
+  }
+
+  toggleAssignmentHistory(): void {
+    if (!this.isMaster || !this.selected || this.loadingAssignmentHistory) return;
+    if (this.assignmentHistoryOpen) { this.assignmentHistoryOpen = false; return; }
+    this.loadingAssignmentHistory = true;
+    this.api.managerHistory(this.selected.id).pipe(finalize(() => {
+      this.loadingAssignmentHistory = false; this.changeDetector.markForCheck();
+    })).subscribe({
+      next: history => { this.assignmentHistory = history; this.assignmentHistoryOpen = true; },
       error: (response: HttpErrorResponse) => { this.error = this.errorMessage(response); },
     });
   }
 
   saveEmergency(): void {
-    if (this.saving || this.loadingDetail) return;
+    if (!this.isMaster || this.saving || this.loadingDetail) return;
     const validation = this.validateEmergencyForm();
     if (validation) { this.error = validation; return; }
     const payload: SaveEmergencyRequest = { nombre: this.name.trim(), tipo: this.effectiveType.trim(),
@@ -90,7 +131,7 @@ export class EmergencyManagementPageComponent implements OnInit {
   }
 
   saveState(): void {
-    if (this.saving || this.loadingDetail) return;
+    if (!this.isMaster || this.saving || this.loadingDetail) return;
     if (!this.selected || !this.nextState.trim() || this.nextState.trim().length > 30) {
       this.error = 'El estado es obligatorio y admite hasta 30 caracteres.'; return;
     }
@@ -122,6 +163,24 @@ export class EmergencyManagementPageComponent implements OnInit {
         error: (response: HttpErrorResponse) => { this.error = this.errorMessage(response); } });
   }
 
+  saveManager(): void {
+    if (!this.isMaster || !this.selected || !this.managerUserId || this.saving) return;
+    this.saving = true; this.error = null;
+    this.api.assignManager(this.selected.id, this.managerUserId)
+      .pipe(finalize(() => { this.saving = false; this.changeDetector.markForCheck(); }))
+      .subscribe({ next: () => { this.success = 'Encargado asignado correctamente.'; this.refreshSelected(); this.load(this.page); },
+        error: (response: HttpErrorResponse) => { this.error = this.errorMessage(response); } });
+  }
+
+  revokeManager(): void {
+    if (!this.isMaster || !this.selected || this.saving) return;
+    this.saving = true; this.error = null;
+    this.api.revokeManager(this.selected.id)
+      .pipe(finalize(() => { this.saving = false; this.changeDetector.markForCheck(); }))
+      .subscribe({ next: () => { this.managerUserId = null; this.success = 'Encargado retirado correctamente.'; this.refreshSelected(); this.load(this.page); },
+        error: (response: HttpErrorResponse) => { this.error = this.errorMessage(response); } });
+  }
+
   closeForm(): void {
     if (this.saving || this.loadingDetail) return;
     this.formOpen = false; this.editingId = null; this.selected = null; this.resetZoneForm();
@@ -134,6 +193,12 @@ export class EmergencyManagementPageComponent implements OnInit {
     this.loadingDetail = true;
     this.api.findById(this.selected.id).pipe(finalize(() => { this.loadingDetail = false; this.changeDetector.markForCheck(); }))
       .subscribe({ next: (detail) => { this.selected = detail; }, error: (response: HttpErrorResponse) => { this.error = this.errorMessage(response); } });
+    if (this.isMaster && this.assignmentHistoryOpen) {
+      this.api.managerHistory(this.selected.id).subscribe({
+        next: history => { this.assignmentHistory = history; this.changeDetector.markForCheck(); },
+        error: (response: HttpErrorResponse) => { this.error = this.errorMessage(response); },
+      });
+    }
   }
   private resetZoneForm(): void { this.zoneId = null; this.zoneName = this.zoneLocation = this.zoneDescription = ''; }
   private get effectiveType(): string { return this.type === '__other__' ? this.customType : this.type; }
@@ -156,6 +221,7 @@ export class EmergencyManagementPageComponent implements OnInit {
     if (response.status === 401) return 'Tu sesión no está validada. Inicia sesión para continuar.';
     if (response.status === 403) return 'Tu cuenta no tiene permiso para administrar emergencias.';
     if (response.status === 404) return 'La emergencia o zona solicitada ya no está disponible.';
+    if (response.status === 409) return 'La asignación cambió o ya existe otra asignación activa. Actualiza los datos e inténtalo otra vez.';
     return 'No se pudo completar la operación de emergencias.';
   }
 }

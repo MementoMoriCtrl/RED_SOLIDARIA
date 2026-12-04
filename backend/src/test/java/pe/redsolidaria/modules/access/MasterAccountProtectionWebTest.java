@@ -122,7 +122,7 @@ class MasterAccountProtectionWebTest {
     @Test void auditFailureIsPropagatedOnUserEdit() {
         var failure=new IllegalStateException("audit unavailable");
         when(audit.saveAndFlush(any())).thenThrow(failure);
-        var service=new AccessManagementService(users,roles,permissions,encoder,audit,new tools.jackson.databind.json.JsonMapper());
+        var service=new AccessManagementService(users,roles,permissions,encoder,audit,new tools.jackson.databind.json.JsonMapper(),mock(pe.redsolidaria.modules.emergencies.persistence.ManagerAssignmentRepository.class),mock(pe.redsolidaria.modules.emergencies.persistence.EmergencyRepository.class));
         assertSame(failure,assertThrows(IllegalStateException.class,() -> service.updateUser(31,
             new pe.redsolidaria.modules.access.api.dto.AccessDtos.UpdateUserRequest("Nuevo","Apellido","a@example.test"),f.master.getCorreo())));
     }

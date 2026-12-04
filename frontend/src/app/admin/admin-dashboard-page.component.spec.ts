@@ -9,7 +9,7 @@ import { SessionAuthService } from '../auth/session-auth.service';
 import { AdminDashboardPageComponent } from './admin-dashboard-page.component';
 
 const profile = { nombre: 'Ana', apellido: 'Admin', correo: 'admin@example.test', rolCodigo: 'ADMINISTRADOR',
-  rolNombre: 'Administrador', permisos: ['ACCESO_ADMINISTRAR'] };
+  rolNombre: 'Administrador', permisos: ['ADMIN_MAESTRO', 'ACCESO_ADMINISTRAR', 'DONACION_REGISTRAR', 'DASHBOARD_CONSULTAR'] };
 const dashboard = {
   general: { emergencies: 8, needs: 4, donations: 3, transfers: 1, deliveries: 1 },
   emergencies: { total: 8, byState: [
@@ -197,7 +197,7 @@ describe('AdminDashboardPageComponent', () => {
     await respondDashboard();
     const cards = Array.from(fixture.nativeElement.querySelectorAll('.admin-grid a')) as HTMLAnchorElement[];
     expect(cards.map(card => card.getAttribute('href'))).toEqual([
-      '/admin/reportes', '/admin/usuarios', '/admin/roles', '/admin/catalogos-donaciones', '/admin/donaciones',
+      '/admin/reportes', '/admin/usuarios', '/admin/roles', '/donaciones/registro', '/admin/catalogos-donaciones', '/admin/donaciones',
       '/admin/emergencias', '/recursos', '/admin/auditoria', '/trazabilidad',
     ]);
   });

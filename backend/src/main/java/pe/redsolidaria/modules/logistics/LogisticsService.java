@@ -44,7 +44,9 @@ public class LogisticsService {
     }
     public List<Center> centers() { return repository.centers(); }
     public List<Stock> stock(int page) { return repository.stock(page); }
+    public List<Stock> stock(int page, Long emergencyId) { return repository.stock(page, emergencyId); }
     public List<Transfer> history(int page) { return repository.history(page); }
+    public List<Transfer> history(int page, Long emergencyId) { return repository.history(page, emergencyId); }
     @Transactional
     public void saveCenter(Long id, SaveCenter request, String email) {
         var actor=actor(email);

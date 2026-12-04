@@ -67,6 +67,12 @@ public class DonationQueryService {
     @Transactional(readOnly = true)
     public List<AdministrativeDonationListItem> listAdministrative(String trackingCode, String state,
             java.time.LocalDate from, java.time.LocalDate to) {
+        return listAdministrativeForScope(trackingCode, state, from, to, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdministrativeDonationListItem> listAdministrativeForScope(String trackingCode, String state,
+            java.time.LocalDate from, java.time.LocalDate to, Long emergencyId) {
         pe.redsolidaria.modules.reports.ReportDates.validate(from, to);
         String normalizedCode = trackingCode == null || trackingCode.isBlank() ? null : trackingCode.trim();
         if (normalizedCode != null && normalizedCode.length() > 100) {
@@ -76,9 +82,13 @@ public class DonationQueryService {
         if (normalizedState != null && !DONATION_STATES.contains(normalizedState)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El estado indicado no es válido");
         }
-        var rows = from == null && to == null ? donations.findAdministrativeList(normalizedCode, normalizedState)
-                : donations.findAdministrativeListByDate(normalizedCode, normalizedState,
-                    from == null ? null : from.atStartOfDay(), to == null ? null : to.plusDays(1).atStartOfDay());
+        var rows = emergencyId == null
+                ? (from == null && to == null ? donations.findAdministrativeList(normalizedCode, normalizedState)
+                    : donations.findAdministrativeListByDate(normalizedCode, normalizedState,
+                        from == null ? null : from.atStartOfDay(), to == null ? null : to.plusDays(1).atStartOfDay()))
+                : (from == null && to == null ? donations.findAdministrativeListForEmergency(emergencyId, normalizedCode, normalizedState)
+                    : donations.findAdministrativeListForEmergencyByDate(emergencyId, normalizedCode, normalizedState,
+                        from == null ? null : from.atStartOfDay(), to == null ? null : to.plusDays(1).atStartOfDay()));
         return rows.stream()
                 .map(DonationQueryService::toAdministrativeListItem)
                 .toList();

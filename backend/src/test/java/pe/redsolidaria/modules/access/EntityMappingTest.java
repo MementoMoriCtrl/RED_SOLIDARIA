@@ -23,6 +23,7 @@ import pe.redsolidaria.modules.donations.domain.DonationMovement;
 import pe.redsolidaria.modules.donations.domain.Donor;
 import pe.redsolidaria.modules.emergencies.domain.AffectedZone;
 import pe.redsolidaria.modules.emergencies.domain.Emergency;
+import pe.redsolidaria.modules.emergencies.domain.ManagerAssignment;
 import pe.redsolidaria.modules.needs.domain.Need;
 import pe.redsolidaria.modules.resources.domain.CollectionCenter;
 import pe.redsolidaria.modules.resources.domain.MeasurementUnit;
@@ -44,14 +45,15 @@ class EntityMappingTest {
         Map<Class<?>, String> mappings = Map.ofEntries(
                 Map.entry(Role.class, "rol"), Map.entry(Permission.class, "permiso"),
                 Map.entry(RolePermission.class, "rol_permiso"), Map.entry(UserAccount.class, "usuario"),
-                Map.entry(Emergency.class, "emergencia"), Map.entry(AffectedZone.class, "zona_afectada"),
+                Map.entry(Emergency.class, "emergencia"), Map.entry(ManagerAssignment.class, "asignacion_encargado"),
+                Map.entry(AffectedZone.class, "zona_afectada"),
                 Map.entry(CollectionCenter.class, "centro_acopio"), Map.entry(MeasurementUnit.class, "unidad_medida"),
                 Map.entry(Resource.class, "recurso"), Map.entry(Donor.class, "donante"),
                 Map.entry(Donation.class, "donacion"), Map.entry(DonationLine.class, "detalle_donacion"),
                 Map.entry(Need.class, "necesidad"), Map.entry(Delivery.class, "entrega"),
                 Map.entry(DeliveryLine.class, "detalle_entrega"), Map.entry(DonationMovement.class, "movimiento_donacion"),
                 Map.entry(AuditRecord.class, "registro_auditoria"));
-        assertEquals(17, mappings.size());
+        assertEquals(18, mappings.size());
         mappings.forEach((type, table) -> {
             assertTrue(type.isAnnotationPresent(Entity.class), type.getSimpleName());
             assertEquals(table, type.getAnnotation(Table.class).name(), type.getSimpleName());

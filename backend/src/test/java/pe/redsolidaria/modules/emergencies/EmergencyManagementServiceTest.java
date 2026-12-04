@@ -29,11 +29,12 @@ import pe.redsolidaria.modules.emergencies.persistence.EmergencyRepository;
 
 class EmergencyManagementServiceTest {
     EmergencyRepository emergencies = mock(EmergencyRepository.class);
+    pe.redsolidaria.modules.emergencies.persistence.ManagerAssignmentRepository assignments = mock(pe.redsolidaria.modules.emergencies.persistence.ManagerAssignmentRepository.class);
     AffectedZoneRepository zones = mock(AffectedZoneRepository.class);
     UserRepository users = mock(UserRepository.class);
     AuditRecordRepository audit = mock(AuditRecordRepository.class);
     EntityManager entityManager = mock(EntityManager.class);
-    EmergencyManagementService service = new EmergencyManagementService(emergencies, zones, users, audit, entityManager);
+    EmergencyManagementService service = new EmergencyManagementService(emergencies, assignments, zones, users, audit, entityManager);
 
     @Test void appliesSearchAndStablePagination() {
         when(emergencies.search(eq("inundación"), eq("ACTIVA"), any()))
@@ -108,5 +109,103 @@ class EmergencyManagementServiceTest {
         assertEquals("CAMBIO_ESTADO_EMERGENCIA", record.getValue().getAccion());
         org.junit.jupiter.api.Assertions.assertTrue(record.getValue().getDatosAnteriores().contains("\"estado\":\"ACTIVA\""));
         org.junit.jupiter.api.Assertions.assertTrue(record.getValue().getDatosNuevos().contains("\"estado\":\"CERRADA\""));
+    }
+
+    @Test void assignsOperationalUserAndPersistsAnAuditedActiveHistoryRow() {
+        var actor = mock(UserAccount.class);
+        when(actor.esAdministradorMaestro()).thenReturn(true);
+        var role = new pe.redsolidaria.modules.access.domain.Role("ENCARGADO_EMERGENCIA", "Encargado", null);
+        role.asignar(new pe.redsolidaria.modules.access.domain.Permission("EMERGENCIA_GESTIONAR", null));
+        var user = new UserAccount(role, "Ana", "Prueba", "ana@example.test", "hash", "ACTIVO");
+        org.springframework.test.util.ReflectionTestUtils.setField(user, "id", 8L);
+        var emergency = new Emergency("Inundación", "INUNDACION", null,
+                LocalDate.parse("2026-06-01"), null, "ACTIVA");
+        org.springframework.test.util.ReflectionTestUtils.setField(emergency, "id", 4L);
+        var savedAssignment = new pe.redsolidaria.modules.emergencies.domain.ManagerAssignment(emergency, user);
+        org.springframework.test.util.ReflectionTestUtils.setField(savedAssignment, "id", 19L);
+
+        when(users.findByCorreo("master@example.test")).thenReturn(Optional.of(actor));
+        when(users.findByIdForUpdate(8L)).thenReturn(Optional.of(user));
+        when(emergencies.findById(4L)).thenReturn(Optional.of(emergency));
+        when(emergencies.findByIdForUpdate(4L)).thenReturn(Optional.of(emergency));
+        when(assignments.findByEmergencia_IdAndEstado(4L, pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.ACTIVA))
+                .thenReturn(Optional.empty(), Optional.of(savedAssignment));
+        when(assignments.findByUsuario_IdAndEstado(8L, pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.ACTIVA))
+                .thenReturn(Optional.empty());
+        when(assignments.findActiveByEmergencyForUpdate(4L, pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.ACTIVA))
+                .thenReturn(Optional.empty());
+        when(assignments.findActiveByUserForUpdate(8L, pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.ACTIVA))
+                .thenReturn(Optional.empty());
+        when(assignments.saveAndFlush(any())).thenReturn(savedAssignment);
+
+        var response = service.assignManager(4L, 8L, "master@example.test");
+
+        assertEquals(8L, response.usuarioId());
+        assertEquals("ACTIVO", response.estado());
+        assertEquals(pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.ACTIVA, savedAssignment.getEstado());
+        var auditRecord = ArgumentCaptor.forClass(AuditRecord.class);
+        verify(audit).saveAndFlush(auditRecord.capture());
+        assertEquals("ASIGNACION_ENCARGADO", auditRecord.getValue().getAccion());
+        assertEquals("19", auditRecord.getValue().getIdRegistro());
+    }
+
+    @Test void reassigningRevokesBothPreviousActiveRowsAndKeepsTheirHistory() {
+        var actor = mock(UserAccount.class);
+        when(actor.esAdministradorMaestro()).thenReturn(true);
+        var role = new pe.redsolidaria.modules.access.domain.Role("ENCARGADO_EMERGENCIA", "Encargado", null);
+        role.asignar(new pe.redsolidaria.modules.access.domain.Permission("EMERGENCIA_GESTIONAR", null));
+        var next = new UserAccount(role, "Ana", "Prueba", "ana@example.test", "hash", "ACTIVO");
+        org.springframework.test.util.ReflectionTestUtils.setField(next, "id", 8L);
+        var priorUser = new UserAccount(role, "Luis", "Prueba", "luis@example.test", "hash", "ACTIVO");
+        org.springframework.test.util.ReflectionTestUtils.setField(priorUser, "id", 7L);
+        var target = new Emergency("Emergencia nueva", "INUNDACION", null,
+                LocalDate.parse("2026-06-01"), null, "ACTIVA");
+        org.springframework.test.util.ReflectionTestUtils.setField(target, "id", 4L);
+        var previous = new Emergency("Emergencia anterior", "INUNDACION", null,
+                LocalDate.parse("2026-05-01"), null, "ACTIVA");
+        org.springframework.test.util.ReflectionTestUtils.setField(previous, "id", 3L);
+        var targetAssignment = new pe.redsolidaria.modules.emergencies.domain.ManagerAssignment(target, priorUser);
+        var userAssignment = new pe.redsolidaria.modules.emergencies.domain.ManagerAssignment(previous, next);
+        var newAssignment = new pe.redsolidaria.modules.emergencies.domain.ManagerAssignment(target, next);
+        org.springframework.test.util.ReflectionTestUtils.setField(targetAssignment, "id", 31L);
+        org.springframework.test.util.ReflectionTestUtils.setField(userAssignment, "id", 32L);
+        org.springframework.test.util.ReflectionTestUtils.setField(newAssignment, "id", 33L);
+
+        when(users.findByCorreo("master@example.test")).thenReturn(Optional.of(actor));
+        when(users.findByIdForUpdate(7L)).thenReturn(Optional.of(priorUser));
+        when(users.findByIdForUpdate(8L)).thenReturn(Optional.of(next));
+        when(emergencies.findById(4L)).thenReturn(Optional.of(target));
+        when(emergencies.findByIdForUpdate(3L)).thenReturn(Optional.of(previous));
+        when(emergencies.findByIdForUpdate(4L)).thenReturn(Optional.of(target));
+        when(assignments.findByEmergencia_IdAndEstado(4L, pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.ACTIVA))
+                .thenReturn(Optional.of(targetAssignment), Optional.of(newAssignment));
+        when(assignments.findByUsuario_IdAndEstado(8L, pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.ACTIVA))
+                .thenReturn(Optional.of(userAssignment));
+        when(assignments.findActiveByEmergencyForUpdate(4L, pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.ACTIVA))
+                .thenReturn(Optional.of(targetAssignment));
+        when(assignments.findActiveByUserForUpdate(8L, pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.ACTIVA))
+                .thenReturn(Optional.of(userAssignment));
+        when(assignments.saveAndFlush(any())).thenAnswer(call -> {
+            var saved = (pe.redsolidaria.modules.emergencies.domain.ManagerAssignment) call.getArgument(0);
+            if (saved.getId() == null) org.springframework.test.util.ReflectionTestUtils.setField(saved, "id", 33L);
+            return saved;
+        });
+
+        var response = service.assignManager(4L, 8L, "master@example.test");
+
+        assertEquals(8L, response.usuarioId());
+        assertEquals(pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.REVOCADA, userAssignment.getEstado());
+        assertEquals(pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.REVOCADA, targetAssignment.getEstado());
+        assertEquals(pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State.ACTIVA, newAssignment.getEstado());
+        verify(assignments, never()).delete(any());
+        var recordCaptor = ArgumentCaptor.forClass(AuditRecord.class);
+        verify(audit, times(3)).saveAndFlush(recordCaptor.capture());
+        assertEquals(List.of("REASIGNACION_ENCARGADO", "REVOCACION_POR_REASIGNACION", "ASIGNACION_ENCARGADO"),
+                recordCaptor.getAllValues().stream().map(AuditRecord::getAccion).toList());
+        InOrder lockOrder = inOrder(users, emergencies);
+        lockOrder.verify(users).findByIdForUpdate(7L);
+        lockOrder.verify(users).findByIdForUpdate(8L);
+        lockOrder.verify(emergencies).findByIdForUpdate(3L);
+        lockOrder.verify(emergencies).findByIdForUpdate(4L);
     }
 }

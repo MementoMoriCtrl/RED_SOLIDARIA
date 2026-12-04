@@ -34,8 +34,8 @@ export class AdminDashboardPageComponent implements OnInit {
     this.http.get<AuthenticatedProfile>('/api/auth/me').subscribe({
       next: (profile) => {
         this.auth.markAuthenticated(profile);
-        if (!this.auth.hasPermission('ACCESO_ADMINISTRAR')) {
-          this.error.set('Tu cuenta ya no tiene permiso para acceder al panel administrativo.');
+        if (!this.auth.hasPermission('ADMIN_MAESTRO') && !this.auth.hasPermission('DASHBOARD_CONSULTAR')) {
+          this.error.set('Tu cuenta no tiene permiso para acceder al dashboard.');
           this.loading.set(false);
           void this.router.navigateByUrl('/acceso-organizaciones');
           return;

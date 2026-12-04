@@ -20,6 +20,7 @@ public class Emergency {
     @Column(name = "actualizado_en", insertable = false, updatable = false) private LocalDateTime actualizadoEn;
     @OneToMany(mappedBy = "emergencia") private List<AffectedZone> zonas = new ArrayList<>();
     @OneToMany(mappedBy = "emergencia") private List<Donation> donaciones = new ArrayList<>();
+    @OneToMany(mappedBy = "emergencia") private List<ManagerAssignment> asignacionesEncargado = new ArrayList<>();
     protected Emergency() {}
     public Emergency(String nombre, String tipo, String descripcion, LocalDate fechaInicio, LocalDate fechaFin, String estado) {
         this.nombre = nombre;

@@ -74,7 +74,7 @@ class AuthenticationValidationWebTest {
         when(users.findByCorreo("admin@example.test")).thenReturn(Optional.of(account));
         when(service.authenticatedProfile("admin@example.test")).thenReturn(
                 new AuthenticatedProfileResponse("Admin", "Prueba", "admin@example.test", "ADMINISTRADOR",
-                        "Administrador", java.util.Set.of("ACCESO_ADMINISTRAR")));
+                        "Administrador", java.util.Set.of("ACCESO_ADMINISTRAR"), null));
 
         mvc.perform(get("/api/auth/me").session(login("admin@example.test", "clave-segura-de-prueba")))
                 .andExpect(status().isOk())
@@ -94,7 +94,7 @@ class AuthenticationValidationWebTest {
         when(users.findByCorreo("org@example.test")).thenReturn(Optional.of(account));
         when(service.authenticatedProfile("org@example.test")).thenReturn(
                 new AuthenticatedProfileResponse("Organización", "Prueba", "org@example.test", "ORGANIZACION",
-                        "Organización", java.util.Set.of("DONACION_REGISTRAR")));
+                        "Organización", java.util.Set.of("DONACION_REGISTRAR"), null));
 
         mvc.perform(get("/api/auth/me").session(login("org@example.test", "clave-segura-de-prueba")))
                 .andExpect(status().isOk())

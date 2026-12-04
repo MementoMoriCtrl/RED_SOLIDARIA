@@ -35,6 +35,7 @@ describe('UserManagementPageComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Administrador Maestro');
     const rows = fixture.nativeElement.querySelectorAll('tbody tr');
     expect(rows.length).toBe(2);
+    expect(rows[0].querySelector('.state-role-controls').querySelectorAll('select').length).toBe(2);
     expect(rows[1].querySelectorAll('button')[1].disabled).toBe(true);
     expect(Array.from(rows[1].querySelectorAll('select')).every((item: unknown) => (item as HTMLSelectElement).disabled)).toBe(true);
     const component = fixture.componentInstance;
@@ -57,6 +58,32 @@ describe('UserManagementPageComponent', () => {
       password: 'test-password-123', rolId: 2, estado: 'ACTIVO' });
     request.flush(user, { status: 201, statusText: 'Created' });
     expect(component.success).toContain('creado'); expect(component.form.value.password).toBe('');
+  });
+
+  it('toggles the initial password visibility accessibly without changing the submitted value', async () => {
+    const component = fixture.componentInstance;
+    fixture.nativeElement.querySelector('.toolbar .primary-button').click();
+    await fixture.whenStable();
+    component.form.patchValue({ nombre:'Ana', apellido:'Sol', correo:'ana@example.test', password:'test-password-123', rolId:2 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component.mode).toBe('create');
+    expect(fixture.nativeElement.textContent).toContain('Contraseña inicial');
+    const password = fixture.nativeElement.querySelector('input[formControlName="password"]') as HTMLInputElement;
+    const toggle = fixture.nativeElement.querySelector('.password-toggle') as HTMLButtonElement;
+    expect(password.type).toBe('password');
+    expect(toggle.getAttribute('aria-label')).toBe('Mostrar contraseña');
+    toggle.click(); fixture.detectChanges();
+    expect(password.type).toBe('text');
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    toggle.click(); fixture.detectChanges();
+    expect(password.type).toBe('password');
+    component.save();
+    const request = http.expectOne({ method:'POST', url:'/api/admin/usuarios' });
+    expect(request.request.body.password).toBe('test-password-123');
+    request.flush(user, { status:201, statusText:'Created' });
+    await fixture.whenStable();
   });
 
   it('edits an ordinary user and never attempts to edit the protected account', () => {

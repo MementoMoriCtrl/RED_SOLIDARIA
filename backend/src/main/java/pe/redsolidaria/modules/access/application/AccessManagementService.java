@@ -22,6 +22,10 @@ import pe.redsolidaria.modules.access.domain.UserAccount;
 import pe.redsolidaria.modules.access.persistence.PermissionRepository;
 import pe.redsolidaria.modules.access.persistence.RoleRepository;
 import pe.redsolidaria.modules.access.persistence.UserRepository;
+import pe.redsolidaria.modules.emergencies.domain.ManagerAssignment;
+import pe.redsolidaria.modules.emergencies.domain.ManagerAssignment.State;
+import pe.redsolidaria.modules.emergencies.persistence.EmergencyRepository;
+import pe.redsolidaria.modules.emergencies.persistence.ManagerAssignmentRepository;
 
 @Service
 @Transactional(readOnly = true)
@@ -35,10 +39,14 @@ public class AccessManagementService {
     private final PasswordEncoder passwordEncoder;
     private final AuditRecordRepository audit;
     private final JsonMapper json;
+    private final ManagerAssignmentRepository assignments;
+    private final EmergencyRepository emergencies;
 
     public AccessManagementService(UserRepository users, RoleRepository roles,
-                                   PermissionRepository permissions, PasswordEncoder passwordEncoder, AuditRecordRepository audit, JsonMapper json) {
-        this.users = users; this.roles = roles; this.permissions = permissions; this.passwordEncoder = passwordEncoder; this.audit = audit; this.json = json;
+                                   PermissionRepository permissions, PasswordEncoder passwordEncoder, AuditRecordRepository audit,
+                                   JsonMapper json, ManagerAssignmentRepository assignments, EmergencyRepository emergencies) {
+        this.users = users; this.roles = roles; this.permissions = permissions; this.passwordEncoder = passwordEncoder;
+        this.audit = audit; this.json = json; this.assignments = assignments; this.emergencies = emergencies;
     }
 
     public List<UserResponse> users() { return users.findAllByOrderByIdAsc().stream().map(this::userResponse).toList(); }
@@ -88,8 +96,12 @@ public class AccessManagementService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         Role role = user.getRol();
         Set<String> effectivePermissions = user.permisosEfectivos();
+        Long assignedEmergencyId = "ACTIVO".equalsIgnoreCase(user.getEstado())
+                && "ENCARGADO_EMERGENCIA".equals(role.getCodigo())
+                && effectivePermissions.contains("EMERGENCIA_GESTIONAR")
+                ? users.findAssignedEmergencyId(user.getId(), State.ACTIVA).orElse(null) : null;
         return new AuthenticatedProfileResponse(user.getNombre(), user.getApellido(), user.getCorreo(),
-                role.getCodigo(), role.getNombre(), effectivePermissions);
+                role.getCodigo(), role.getNombre(), effectivePermissions, assignedEmergencyId);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -114,14 +126,30 @@ public class AccessManagementService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public UserResponse changeUserState(long id, ChangeUserStateRequest request, String actorEmail) {
-        users.findMarkedMasterForUpdate();
         var actor=administrator(actorEmail);
         UserAccount user = userForUpdate(id);
         if (user.tieneMarcaAdministradorMaestro())
             throw protectedMaster(actor,"La cuenta maestra no se modifica mediante esta operación");
         requireRoleAccess(actor, roleForUpdate(user.getRol().getId()));
         String previous = user.getEstado();
-        user.cambiarEstado(userState(request.estado()));
+        String next = userState(request.estado());
+        if ("ACTIVO".equalsIgnoreCase(previous) && !"ACTIVO".equals(next)) {
+            var snapshot = assignments.findByUsuario_IdAndEstado(user.getId(), State.ACTIVA).orElse(null);
+            if (snapshot != null) {
+                Long emergencyId = snapshot.getEmergencia().getId();
+                emergencies.findByIdForUpdate(emergencyId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "La emergencia de la asignación ya no existe"));
+                var active = assignments.findActiveByUserForUpdate(user.getId(), State.ACTIVA).orElse(null);
+                if (active != null) {
+                    var beforeAssignment = assignmentAuditData(active);
+                    active.cambiarEstado(State.SUSPENDIDA);
+                    assignments.saveAndFlush(active);
+                    audit(actor, "ASIGNACION_EMERGENCIA", active.getId(), "SUSPENSION_POR_DESACTIVACION",
+                            beforeAssignment, assignmentAuditData(active));
+                }
+            }
+        }
+        user.cambiarEstado(next);
         UserAccount saved = users.save(user);
         audit(actor, "USUARIO", saved.getId(), "CAMBIO_ESTADO_USUARIO", Map.of("estado", previous), Map.of("estado", saved.getEstado()));
         return userResponse(saved);
@@ -225,8 +253,8 @@ public class AccessManagementService {
     private UserAccount administrator(String email) {
         var actor=users.findByCorreo(email.trim().toLowerCase(java.util.Locale.ROOT))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        if (!"ACTIVO".equalsIgnoreCase(actor.getEstado()) || !actor.permisosEfectivos().contains(ADMIN_ACCESS_PERMISSION))
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"La operación requiere un administrador activo");
+        if (!actor.esAdministradorMaestro())
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"La operación requiere al Administrador Maestro activo");
         return actor;
     }
     private static Set<String> permissionCodes(Role role) {
@@ -239,7 +267,12 @@ public class AccessManagementService {
     private UserResponse userResponse(UserAccount user) {
         Role role = user.getRol();
         return new UserResponse(user.getId(), user.getNombre(), user.getApellido(), user.getCorreo(), user.getEstado(),
-                role.getId(), role.getCodigo(), role.getNombre(), user.getCreadoEn(), user.getActualizadoEn(), user.tieneMarcaAdministradorMaestro());
+                role.getId(), role.getCodigo(), role.getNombre(), user.getCreadoEn(), user.getActualizadoEn(),
+                user.tieneMarcaAdministradorMaestro(), users.findAssignedEmergencyId(user.getId(), State.ACTIVA).orElse(null));
+    }
+    private static Map<String, Object> assignmentAuditData(ManagerAssignment assignment) {
+        return Map.of("asignacionId", assignment.getId(), "emergenciaId", assignment.getEmergencia().getId(),
+                "usuarioId", assignment.getUsuario().getId(), "estado", assignment.getEstado().name());
     }
     private RoleResponse roleResponse(Role role) {
         Set<String> codes = role.getAsignaciones().stream().map(a -> a.getPermiso().getCodigo()).collect(Collectors.toUnmodifiableSet());

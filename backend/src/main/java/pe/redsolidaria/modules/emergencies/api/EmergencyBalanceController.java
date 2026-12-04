@@ -3,6 +3,7 @@ package pe.redsolidaria.modules.emergencies.api;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import pe.redsolidaria.modules.emergencies.persistence.EmergencyBalanceRepository;
@@ -18,6 +19,7 @@ public class EmergencyBalanceController {
         this.emergencies = emergencies; this.balances = balances;
     }
     @GetMapping @Transactional(readOnly = true)
+    @PreAuthorize("@emergencyAuthorization.canAccessEmergency(authentication, #id)")
     public List<ResourceBalance> balance(@PathVariable long id) {
         if (!emergencies.existsById(id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Emergencia no encontrada");
         return balances.balance(id);

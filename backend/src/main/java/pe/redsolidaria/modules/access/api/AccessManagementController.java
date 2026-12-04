@@ -8,10 +8,12 @@ import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.access.prepost.PreAuthorize;
 import pe.redsolidaria.modules.access.application.AccessManagementService;
 
 @RestController
 @RequestMapping("/api/admin")
+@PreAuthorize("hasAuthority('ADMIN_MAESTRO')")
 public class AccessManagementController {
     private final AccessManagementService service;
     public AccessManagementController(AccessManagementService service) { this.service = service; }
