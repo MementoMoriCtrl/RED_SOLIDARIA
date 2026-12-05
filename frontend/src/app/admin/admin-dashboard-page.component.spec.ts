@@ -82,10 +82,27 @@ describe('AdminDashboardPageComponent', () => {
     expect(fixture.nativeElement.querySelector('#page-title').textContent).not.toContain('Ana');
     expect(fixture.nativeElement.textContent).toContain('Emergencias');
     expect(fixture.nativeElement.textContent).toContain('Recepción confirmada en acopio');
-    expect(fixture.nativeElement.textContent).toContain('Con evento de entrega a población');
+    expect(fixture.nativeElement.textContent).toContain('Con entrega registrada a la población');
     expect(fixture.nativeElement.querySelector('.kpi-red strong').textContent).toBe('1');
     expect(fixture.nativeElement.querySelector('.detail-card dd').textContent).toBe('2');
     expect(fixture.componentInstance.loading()).toBe(false);
+  });
+
+  it('labels the current REGISTRADA count as pending physical verification without changing totals', async () => {
+    await authorize();
+    await respondDashboard();
+
+    const cards = Array.from(fixture.nativeElement.querySelectorAll('.detail-card') as NodeListOf<HTMLElement>);
+    const donationsCard = cards.find(card => card.querySelector('h3')?.textContent?.trim() === 'Donaciones');
+    const rows = Array.from(donationsCard?.querySelectorAll('dl > div') as NodeListOf<HTMLElement> ?? []);
+    const metrics = new Map(rows.map(row => [row.querySelector('dt')?.textContent?.trim(), row.querySelector('dd')?.textContent?.trim()]));
+
+    expect(metrics.get('Pendientes de verificación física')).toBe('2');
+    expect(metrics.get('Recepción confirmada en acopio')).toBe('1');
+    expect(metrics.get('Con traslado en curso')).toBe('1');
+    expect(metrics.get('Con entrega registrada a la población')).toBe('1');
+    expect(metrics.has('Registradas')).toBe(false);
+    expect(fixture.nativeElement.querySelector('.kpi-green strong').textContent.trim()).toBe('3');
   });
 
   it('retries a failed dashboard request and does not turn its error into zero values', async () => {

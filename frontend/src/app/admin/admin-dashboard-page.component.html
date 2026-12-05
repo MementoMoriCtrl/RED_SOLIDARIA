@@ -28,7 +28,7 @@
             <div class="section-heading"><div><p class="eyebrow">DETALLE DE GESTIÓN</p><h2 id="detail-title">Necesidades y donaciones</h2></div></div>
             <div class="detail-grid">
               <article class="panel detail-card"><h3>Necesidades</h3><dl><div><dt>Pendientes</dt><dd>{{ data.needs.pending | number }}</dd></div><div><dt>Completadas</dt><dd>{{ data.needs.completed | number }}</dd></div><div><dt>Canceladas</dt><dd>{{ data.needs.cancelled | number }}</dd></div></dl></article>
-              <article class="panel detail-card"><h3>Donaciones</h3><dl><div><dt>Registradas</dt><dd>{{ data.donations.registered | number }}</dd></div><div><dt>Recepción confirmada en acopio</dt><dd>{{ data.donations.collectionReceived | number }}</dd></div><div><dt>Con traslado en curso</dt><dd>{{ data.donations.inTransit | number }}</dd></div><div><dt>Con evento de entrega a población</dt><dd>{{ data.donations.populationDelivered | number }}</dd></div></dl></article>
+              <article class="panel detail-card"><h3>Donaciones</h3><dl><div><dt>Pendientes de verificación física</dt><dd>{{ data.donations.registered | number }}</dd></div><div><dt>Recepción confirmada en acopio</dt><dd>{{ data.donations.collectionReceived | number }}</dd></div><div><dt>Con traslado en curso</dt><dd>{{ data.donations.inTransit | number }}</dd></div><div><dt>Con entrega registrada a la población</dt><dd>{{ data.donations.populationDelivered | number }}</dd></div></dl></article>
             </div>
           </section>
         }
