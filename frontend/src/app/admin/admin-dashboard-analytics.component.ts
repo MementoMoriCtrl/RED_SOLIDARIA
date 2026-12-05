@@ -17,6 +17,7 @@ interface NeedChartRow {
   delivered: number | null;
   requiredWidth: number;
   deliveredWidth: number;
+  deliveredExceedsRequired: boolean;
 }
 
 interface NeedChartGroup { unit: string; rows: NeedChartRow[]; }
@@ -53,18 +54,24 @@ export class AdminDashboardAnalyticsComponent {
 
   private buildNeedChartGroups(data: DashboardResponse): NeedChartGroup[] {
     const keyFor = (resource: string, unit: string): string => JSON.stringify([resource, unit]);
-    const required = new Map<string, { resource: string; unit: string; quantity: number }>();
-    const delivered = new Map<string, { resource: string; unit: string; quantity: number }>();
-    for (const item of data.needs.required) {
-      const key = keyFor(item.resource, item.unit);
-      const previous = required.get(key);
-      required.set(key, { resource: item.resource, unit: item.unit, quantity: (previous?.quantity ?? 0) + item.quantity });
-    }
-    for (const item of data.needs.delivered) {
-      const key = keyFor(item.resource, item.unit);
-      const previous = delivered.get(key);
-      delivered.set(key, { resource: item.resource, unit: item.unit, quantity: (previous?.quantity ?? 0) + item.quantity });
-    }
+    type QuantityAggregate = { resource: string; unit: string; quantity: number | null };
+    const aggregate = (items: DashboardResponse['needs']['required']): Map<string, QuantityAggregate> => {
+      const result = new Map<string, QuantityAggregate>();
+      for (const item of items) {
+        const key = keyFor(item.resource, item.unit);
+        const quantity = this.finiteQuantity(item.quantity);
+        const previous = result.get(key);
+        if (!previous) {
+          result.set(key, { resource: item.resource, unit: item.unit, quantity });
+          continue;
+        }
+        const sum = previous.quantity === null || quantity === null ? null : previous.quantity + quantity;
+        previous.quantity = sum !== null && Number.isFinite(sum) ? sum : null;
+      }
+      return result;
+    };
+    const required = aggregate(data.needs.required);
+    const delivered = aggregate(data.needs.delivered);
 
     const rowsByUnit = new Map<string, NeedChartRow[]>();
     for (const key of new Set([...required.keys(), ...delivered.keys()])) {
@@ -78,22 +85,34 @@ export class AdminDashboardAnalyticsComponent {
         required: requested?.quantity ?? null,
         // Required rows without a delivered aggregate are confirmed zeroes. A
         // delivered-only row has no matching requirement, so keep it unknown.
-        delivered: fulfilled?.quantity ?? (requested ? 0 : null),
-        requiredWidth: 0,
-        deliveredWidth: 0,
+        delivered: fulfilled ? fulfilled.quantity : requested ? 0 : null,
+        requiredWidth: this.requiredPercentage(requested?.quantity ?? null),
+        deliveredWidth: this.deliveredPercentage(fulfilled ? fulfilled.quantity : requested ? 0 : null, requested?.quantity ?? null),
+        deliveredExceedsRequired: this.exceedsRequired(fulfilled ? fulfilled.quantity : requested ? 0 : null, requested?.quantity ?? null),
       };
       const rows = rowsByUnit.get(unit) ?? [];
       rows.push(row);
       rowsByUnit.set(unit, rows);
     }
 
-    return Array.from(rowsByUnit, ([unit, rows]) => {
-      const max = Math.max(0, ...rows.flatMap(row => [row.required ?? 0, row.delivered ?? 0]));
-      for (const row of rows) {
-        row.requiredWidth = max > 0 && row.required !== null ? (row.required / max) * 100 : 0;
-        row.deliveredWidth = max > 0 && row.delivered !== null ? (row.delivered / max) * 100 : 0;
-      }
-      return { unit, rows };
-    });
+    return Array.from(rowsByUnit, ([unit, rows]) => ({ unit, rows }));
+  }
+
+  private finiteQuantity(value: unknown): number | null {
+    return typeof value === 'number' && Number.isFinite(value) ? value : null;
+  }
+
+  private requiredPercentage(required: number | null): number {
+    return required !== null && required > 0 ? 100 : 0;
+  }
+
+  private deliveredPercentage(delivered: number | null, required: number | null): number {
+    if (delivered === null || required === null || required <= 0 || delivered <= 0) return 0;
+    if (delivered >= required) return 100;
+    return (delivered / required) * 100;
+  }
+
+  private exceedsRequired(delivered: number | null, required: number | null): boolean {
+    return delivered !== null && required !== null && delivered > Math.max(0, required);
   }
 }

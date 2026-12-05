@@ -65,8 +65,8 @@ describe('AdminDashboardPageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
   }
-  async function respondDashboard(): Promise<void> {
-    http.expectOne('/api/admin/dashboard').flush(dashboard);
+  async function respondDashboard(payload: object = dashboard): Promise<void> {
+    http.expectOne('/api/admin/dashboard').flush(payload);
     await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.componentInstance.loading()).toBe(false);
@@ -78,7 +78,8 @@ describe('AdminDashboardPageComponent', () => {
     await authorize();
     expect(fixture.nativeElement.textContent).toContain('Cargando el dashboard');
     await respondDashboard();
-    expect(fixture.nativeElement.textContent).toContain('Bienvenido, Ana');
+    expect(fixture.nativeElement.querySelector('#page-title').textContent.trim()).toBe('Bienvenido, Administrador');
+    expect(fixture.nativeElement.querySelector('#page-title').textContent).not.toContain('Ana');
     expect(fixture.nativeElement.textContent).toContain('Emergencias');
     expect(fixture.nativeElement.textContent).toContain('Recepción confirmada en acopio');
     expect(fixture.nativeElement.textContent).toContain('Con evento de entrega a población');
@@ -132,12 +133,90 @@ describe('AdminDashboardPageComponent', () => {
     await respondDashboard();
     expect(fixture.nativeElement.querySelectorAll('.unit-chart-group').length).toBe(4);
     expect(fixture.nativeElement.textContent).toContain('0 unidad');
-    expect(fixture.nativeElement.textContent).toContain('Sin correspondencia en requerimientos');
+    expect(fixture.nativeElement.textContent).toContain('Sin cantidad requerida válida');
     expect(fixture.nativeElement.textContent).toContain('MantasRequerido12 unidadEntregado0 unidad');
     const groupLabels = Array.from(fixture.nativeElement.querySelectorAll('.unit-chart-group h4') as NodeListOf<Element>).map(node => node.textContent);
     expect(groupLabels).toContain('Unidad: L');
     expect(groupLabels).toContain('Unidad: kg');
     expect(groupLabels).toContain('Unidad: unidad');
+  });
+
+  it('normalizes each need against its own required quantity, independently of other resources', async () => {
+    await authorize();
+    const scaledDashboard = {
+      ...dashboard,
+      needs: {
+        ...dashboard.needs,
+        required: [
+          { resource: 'Agua potable embotellada', unit: 'UND', quantity: 680 },
+          { resource: 'Suero de rehidratación oral', unit: 'UND', quantity: 200 },
+          { resource: 'Kit de alimentos no perecibles', unit: 'KIT', quantity: 300 },
+          { resource: 'Kit de higiene personal', unit: 'KIT', quantity: 150 },
+        ],
+        delivered: [
+          { resource: 'Agua potable embotellada', unit: 'UND', quantity: 680 },
+          { resource: 'Suero de rehidratación oral', unit: 'UND', quantity: 200 },
+          { resource: 'Kit de alimentos no perecibles', unit: 'KIT', quantity: 50 },
+          { resource: 'Kit de higiene personal', unit: 'KIT', quantity: 50 },
+        ],
+      },
+    };
+    await respondDashboard(scaledDashboard);
+
+    const rowFor = (resource: string): HTMLElement => Array.from(fixture.nativeElement.querySelectorAll('.need-bar-row') as NodeListOf<HTMLElement>)
+      .find(row => row.querySelector('.need-resource')?.textContent?.trim() === resource) as HTMLElement;
+    const width = (row: HTMLElement, selector: string): number => Number.parseFloat((row.querySelector(selector) as HTMLElement).style.width);
+    expect(width(rowFor('Agua potable embotellada'), '.required-fill')).toBe(100);
+    expect(width(rowFor('Agua potable embotellada'), '.delivered-fill')).toBe(100);
+    expect(width(rowFor('Suero de rehidratación oral'), '.required-fill')).toBe(100);
+    expect(width(rowFor('Suero de rehidratación oral'), '.delivered-fill')).toBe(100);
+    expect(width(rowFor('Kit de alimentos no perecibles'), '.required-fill')).toBe(100);
+    expect(width(rowFor('Kit de alimentos no perecibles'), '.delivered-fill')).toBeCloseTo(16.67, 1);
+    expect(width(rowFor('Kit de higiene personal'), '.required-fill')).toBe(100);
+    expect(width(rowFor('Kit de higiene personal'), '.delivered-fill')).toBeCloseTo(33.33, 1);
+  });
+
+  it('handles zero, missing and negative quantities and caps over-delivery without hiding real values', async () => {
+    await authorize();
+    const edgeCaseDashboard = {
+      ...dashboard,
+      needs: {
+        ...dashboard.needs,
+        required: [
+          { resource: 'Sin cantidad', unit: 'UND', quantity: 0 },
+          { resource: 'Sobreentrega', unit: 'UND', quantity: 10 },
+          { resource: 'Cantidad nula', unit: 'UND', quantity: null },
+          { resource: 'Cantidad omitida', unit: 'UND' },
+          { resource: 'Cantidad negativa', unit: 'UND', quantity: -10 },
+        ],
+        delivered: [
+          { resource: 'Sin cantidad', unit: 'UND', quantity: 2 },
+          { resource: 'Sobreentrega', unit: 'UND', quantity: 15 },
+          { resource: 'Cantidad nula', unit: 'UND', quantity: 4 },
+          { resource: 'Cantidad omitida', unit: 'UND', quantity: null },
+          { resource: 'Cantidad negativa', unit: 'UND', quantity: -5 },
+        ],
+      },
+    };
+    await respondDashboard(edgeCaseDashboard);
+
+    const rowFor = (resource: string): HTMLElement => Array.from(fixture.nativeElement.querySelectorAll('.need-bar-row') as NodeListOf<HTMLElement>)
+      .find(row => row.querySelector('.need-resource')?.textContent?.trim() === resource) as HTMLElement;
+    const width = (row: HTMLElement, selector: string): number => Number.parseFloat((row.querySelector(selector) as HTMLElement).style.width);
+    expect(width(rowFor('Sin cantidad'), '.required-fill')).toBe(0);
+    expect(width(rowFor('Sin cantidad'), '.delivered-fill')).toBe(0);
+    expect(width(rowFor('Sobreentrega'), '.required-fill')).toBe(100);
+    expect(width(rowFor('Sobreentrega'), '.delivered-fill')).toBe(100);
+    expect(rowFor('Sobreentrega').textContent).toContain('15 UND');
+    expect(rowFor('Sobreentrega').textContent).toContain('Supera lo requerido');
+    expect(width(rowFor('Cantidad nula'), '.delivered-fill')).toBe(0);
+    expect(rowFor('Cantidad nula').textContent).toContain('Sin cantidad requerida válida');
+    expect(rowFor('Cantidad omitida').textContent).toContain('Sin cantidad requerida válida');
+    expect(rowFor('Cantidad omitida').textContent).toContain('Sin cantidad entregada registrada');
+    expect(width(rowFor('Cantidad negativa'), '.required-fill')).toBe(0);
+    expect(width(rowFor('Cantidad negativa'), '.delivered-fill')).toBe(0);
+    expect(Array.from(fixture.nativeElement.querySelectorAll('.bar-fill') as NodeListOf<HTMLElement>).every(fill =>
+      Number.parseFloat(fill.style.width) >= 0 && Number.parseFloat(fill.style.width) <= 100)).toBe(true);
   });
 
   it('keeps center inventory separate and does not invent distribution available stock', async () => {
@@ -180,6 +259,9 @@ describe('AdminDashboardPageComponent', () => {
     const componentStyles = Array.from(document.querySelectorAll('style')).map(style => style.textContent ?? '').join('\n');
     expect(componentStyles).toContain('@media (max-width: 760px)');
     expect(componentStyles).toContain('@media (max-width: 480px)');
+    expect(componentStyles).toContain('min(100%, 260px)');
+    expect(componentStyles).toContain('min(68vw, 260px)');
+    expect(componentStyles).toContain('justify-items: center');
   });
 
   it('shows an empty state for a successful all-zero response', async () => {

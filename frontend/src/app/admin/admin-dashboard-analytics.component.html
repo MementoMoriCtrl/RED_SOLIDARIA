@@ -40,10 +40,12 @@
                   <div class="need-series">
                     <div class="bar-line"><span class="bar-caption">Requerido</span>
                       @if (row.required !== null) { <span class="bar-track"><span class="bar-fill required-fill" [style.width.%]="row.requiredWidth"></span></span><strong>{{ row.required | number }} {{ row.unit }}</strong> }
-                      @else { <span class="no-match">Sin correspondencia en requerimientos</span> }
+                      @else { <span class="no-match">Sin cantidad requerida válida</span> }
                     </div>
                     <div class="bar-line"><span class="bar-caption">Entregado</span>
-                      @if (row.delivered !== null) { <span class="bar-track"><span class="bar-fill delivered-fill" [style.width.%]="row.deliveredWidth"></span></span><strong>{{ row.delivered | number }} {{ row.unit }}</strong> }
+                      @if (row.delivered !== null) { <span class="bar-track" [class.bar-track-over]="row.deliveredExceedsRequired"><span class="bar-fill delivered-fill" [style.width.%]="row.deliveredWidth"></span></span><strong>{{ row.delivered | number }} {{ row.unit }}</strong>
+                        @if (row.deliveredExceedsRequired) { <span class="over-delivery-note">Supera lo requerido</span> }
+                      }
                       @else { <span class="no-match">Sin cantidad entregada registrada</span> }
                     </div>
                   </div>
